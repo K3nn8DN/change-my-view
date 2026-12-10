@@ -5,7 +5,7 @@ generalization summary. The calculations are in results/metrics/, the charts in
 results/visualizations/.
 
 Use it in a training script, with the model's name as in save_output:
-    from results.run_report import dev_report, test_report
+    from results.run_report import dev_report, test_report, analysis_report
     dev_report("roberta", model.predict_probability, dev, majority_label, quick=quick)
     test_report("roberta", model.predict_probability, majority_label, quick=quick)
 """
@@ -18,7 +18,7 @@ from results.run_log import RESULTS
 from results.visualizations.generalization_chart import generalization_chart
 from results.visualizations.roc import auc, roc_chart
 from results.metrics.context_sensitivity import context_sensitivity
-
+from results.metrics.interpretability import print_word_effects, word_effects
 
 # A pair is predicted "A wins" when P(A wins) >= this. 0.5 is where swapping A and B flips the
 # prediction. The models' own predict() also uses 0.5 to pick the best epoch, so if you change
@@ -79,9 +79,12 @@ def test_report(model, predict_probability, majority_label, *, quick=False):
                              CHARTS / f"{model}_generalization.png")
     return test_results
 
-def analysis_report(model, predict_probability, dev):
+def analysis_report(model, predict_probability, dev, *, sample=200):
     """Prints context sensitivity and interpretability, and saves
     their charts unless quick. Slower than dev_report, so a training script runs it only with
     --analysis.
     """
-    return context_sensitivity(predict_probability, dev)
+    context_table = context_sensitivity(predict_probability, dev)
+    word_table = print_word_effects(word_effects(predict_probability, dev, sample=sample))
+
+    return context_table, word_table
