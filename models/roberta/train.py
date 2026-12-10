@@ -242,6 +242,7 @@ class RoBERTa:
 
 
 if __name__ == "__main__":
+    quick = "--quick" in sys.argv
     resume = "--resume-training" in sys.argv
     do_train, do_test = "--train" in sys.argv or resume, "--test" in sys.argv  # resuming means training
     if not (do_train or do_test):
@@ -255,7 +256,7 @@ if __name__ == "__main__":
     majority_label = int(train["labels"].mean() >= 0.5)  # taken before balancing, so the baseline matches the other models
     if LENGTH_BALANCED:
         train = balance_length(train)
-    if "--quick" in sys.argv:  # random subsets, the same every run
+    if quick:  # random subsets, the same every run
         train = train.sample(n=min(QUICK_PAIRS, len(train)), random_state=SEED)
         dev = dev.sample(n=min(QUICK_PAIRS, len(dev)), random_state=SEED)
     print(f"{len(train)} train pairs, {len(dev)} dev pairs, device {DEVICE}")
@@ -267,7 +268,7 @@ if __name__ == "__main__":
             model.fit_length_weight(train)
         model.fit(train, dev, epochs=EPOCHS, resume=resume)
         report_cost(time.perf_counter() - start, sum(weight.numel() for weight in model.model.parameters()))
-        if "--quick" not in sys.argv:  # avoids keeping a a --quick model
+        if not quick:  # avoids keeping a a --quick model
             model.save(CHECKPOINT_DIR)
             print(f"Saved best epoch (dev accuracy {model.best_accuracy:.4f}) to {CHECKPOINT_DIR}")
         RESUME_PATH.unlink(missing_ok=True)  # the run is finished, so there is nothing to resume
@@ -285,4 +286,4 @@ if __name__ == "__main__":
         test_report("roberta", model.predict_probability, majority_label, quick="--quick" in sys.argv)
 
     if "--analysis" in sys.argv:
-        analysis_report("roberta", model.predict_probability, dev, sample=100)
+        analysis_report("roberta", model.predict_probability, dev, sample=100, quick=quick)

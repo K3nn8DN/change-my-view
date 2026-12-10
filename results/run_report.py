@@ -19,6 +19,8 @@ from results.visualizations.generalization_chart import generalization_chart
 from results.visualizations.roc import auc, roc_chart
 from results.metrics.context_sensitivity import context_sensitivity
 from results.metrics.interpretability import print_word_effects, word_effects
+from results.visualizations.context_chart import context_chart
+from results.visualizations.interpretability_chart import word_effects_chart
 
 # A pair is predicted "A wins" when P(A wins) >= this. 0.5 is where swapping A and B flips the
 # prediction. The models' own predict() also uses 0.5 to pick the best epoch, so if you change
@@ -79,12 +81,14 @@ def test_report(model, predict_probability, majority_label, *, quick=False):
                              CHARTS / f"{model}_generalization.png")
     return test_results
 
-def analysis_report(model, predict_probability, dev, *, sample=200):
+def analysis_report(model, predict_probability, dev, *, sample=200, quick=False):
     """Prints context sensitivity and interpretability, and saves
     their charts unless quick. Slower than dev_report, so a training script runs it only with
     --analysis.
     """
     context_table = context_sensitivity(predict_probability, dev)
     word_table = print_word_effects(word_effects(predict_probability, dev, sample=sample))
-
+    if not quick:  # a --quick run's charts are not worth keeping
+        context_chart({DISPLAY_NAMES[model]: context_table}, CHARTS / f"{model}_context.png")
+        word_effects_chart(DISPLAY_NAMES[model], word_table, CHARTS / f"{model}_words.png")
     return context_table, word_table

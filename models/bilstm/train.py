@@ -402,5 +402,5 @@ if __name__ == "__main__":
         test_report("bilstm", model.predict_probability, majority_label, quick=quick)
 
     if "--analysis" in sys.argv:
-        analysis_report("bilstm", model.predict_probability, dev)
+        analysis_report("bilstm", model.predict_probability, dev,  quick=quick)
 

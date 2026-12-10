@@ -241,4 +241,4 @@ if __name__ == "__main__":
         test_report("tfidf_lr", predict_probability, majority_label, quick=quick)
 
     if "--analysis" in sys.argv:
-        analysis_report("tfidf_lr", predict_probability, dev)
+        analysis_report("tfidf_lr", predict_probability, dev, quick=quick)
