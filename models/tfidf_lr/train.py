@@ -18,7 +18,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))  # the repo root, so w
 from data.load_data import load_training_data, tokenize, words
 from results.metrics.cost import report_cost
 from results.run_log import save_output
-from results.run_report import dev_report, test_report
+from results.run_report import dev_report, test_report, analysis_report
 
 QUICK_PAIRS = 500  # pairs used by --quick  
 
@@ -239,3 +239,6 @@ if __name__ == "__main__":
     # the numbers to report.
     if "--test" in sys.argv:
         test_report("tfidf_lr", predict_probability, majority_label, quick=quick)
+
+    if "--analysis" in sys.argv:
+        analysis_report("tfidf_lr", predict_probability, dev)

@@ -33,7 +33,7 @@ from data.load_data import (UNK, balance_length, build_vocabulary, encode,
 from results.metrics.accuracy import accuracy
 from results.metrics.cost import report_cost
 from results.run_log import save_output
-from results.run_report import dev_report, test_report
+from results.run_report import dev_report, test_report, analysis_report
 
 # Settings to tune on the dev set
 EMBEDDING_SIZE = 100     # numbers per word vector (with GloVe: 50, 100, 200 or 300)
@@ -400,4 +400,7 @@ if __name__ == "__main__":
     if "--test" in sys.argv:
         section("Test results")
         test_report("bilstm", model.predict_probability, majority_label, quick=quick)
+
+    if "--analysis" in sys.argv:
+        analysis_report("bilstm", model.predict_probability)
 

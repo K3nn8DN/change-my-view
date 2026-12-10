@@ -30,7 +30,7 @@ from sklearn.linear_model import LogisticRegression
 from results.metrics.cost import report_cost
 from results.run_log import save_output
 from results.metrics.accuracy import accuracy
-from results.run_report import dev_report, test_report
+from results.run_report import dev_report, test_report, analysis_report
 
 
 # Model settings.
@@ -283,3 +283,6 @@ if __name__ == "__main__":
     # The test sets are for the final numbers only: run with --test once the settings are chosen
     if do_test:
         test_report("roberta", model.predict_probability, majority_label, quick="--quick" in sys.argv)
+
+    if "--analysis" in sys.argv:
+        analysis_report("roberta", model.predict_probability, dev)

@@ -17,6 +17,8 @@ from results.metrics.length_independence import accuracy_by_length_ratio
 from results.run_log import RESULTS
 from results.visualizations.generalization_chart import generalization_chart
 from results.visualizations.roc import auc, roc_chart
+from results.metrics.context_sensitivity import context_sensitivity
+
 
 # A pair is predicted "A wins" when P(A wins) >= this. 0.5 is where swapping A and B flips the
 # prediction. The models' own predict() also uses 0.5 to pick the best epoch, so if you change
@@ -76,3 +78,10 @@ def test_report(model, predict_probability, majority_label, *, quick=False):
         generalization_chart({DISPLAY_NAMES[model]: test_results},
                              CHARTS / f"{model}_generalization.png")
     return test_results
+
+def analysis_report(model, predict_probability, dev):
+    """Prints context sensitivity and interpretability, and saves
+    their charts unless quick. Slower than dev_report, so a training script runs it only with
+    --analysis.
+    """
+    return context_sensitivity(predict_probability, dev)
