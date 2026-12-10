@@ -285,4 +285,4 @@ if __name__ == "__main__":
         test_report("roberta", model.predict_probability, majority_label, quick="--quick" in sys.argv)
 
     if "--analysis" in sys.argv:
-        analysis_report("roberta", model.predict_probability, dev)
+        analysis_report("roberta", model.predict_probability, dev, sample=100)
