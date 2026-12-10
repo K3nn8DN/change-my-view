@@ -29,6 +29,12 @@ def number(pattern, text):
     match = re.search(pattern + r"\s*([\d.]+)", text)
     return match.group(1) if match else ""
 
+def signed_number(pattern, text):
+    """Like number, but keeps a + or - sign, for changes such as "+0.0123"."""
+    match = re.search(pattern + r"\s*([+-]?[\d.]+)", text)
+    return match.group(1) if match else ""
+
+
 
 def main_results(text):
     """The main results of a run, read from the lines the shared metrics print. Results a run did
@@ -42,6 +48,7 @@ def main_results(text):
         "ROC AUC": number(r"ROC AUC:?", text),
         "Test acc": number(r"Accuracy:", block(text, "Seen test (changemyview)")),
         "Persuasion": number(r"Accuracy:", block(text, "Persuasion test (Winning Arguments)")),
+        "Context gain": signed_number(r"F1 gained from the post \(whole - none\):", text),
     }
 
 
