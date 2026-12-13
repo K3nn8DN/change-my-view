@@ -1,4 +1,4 @@
-# change-my-view
+# Length, Style, or Substance? Predicting Winning Arguments on r/ChangeMyView
 
 **What makes an argument persuasive on Reddit?** Given an r/ChangeMyView post and two replies, we
 predict which reply got more upvotes, comparing TF-IDF + logistic regression, a BiLSTM and
