@@ -231,7 +231,7 @@ if __name__ == "__main__":
     
     majority_label = int(train["labels"].mean() >= 0.5)  # the label more common in train
     dev_features = pair_features(tfidf, dev)
-    dev_report("tfidf_lr", predict_probability, dev, majority_label, confusion=False, roc=False)
+    dev_report("tfidf_lr", predict_probability, dev, majority_label)
     top_words(model, tfidf)
     compare_with_sklearn(model, train_features, train["labels"], dev_features)
 
