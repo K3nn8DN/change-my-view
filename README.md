@@ -35,13 +35,40 @@ pip install -r requirements.txt
 
 ## Run
 
+From the repo root:
+
 ```bash
-python data/report.py            # data statistics, written to data/dataset_stats.md
-python models/tfidf_lr/train.py  # TF-IDF + logistic regression
-python models/roberta/train.py   # fine-tuned RoBERTa (more instructions in models/roberta/README.md)
-python models/bilstm/train.py  # BILSTM
+python data/report.py                         # data statistics, written to data/dataset_stats.md
+python models/tfidf_lr/train.py --test        # TF-IDF + logistic regression
+python models/bilstm/train.py --test          # BiLSTM
+python models/roberta/train.py --train --test # fine-tuned RoBERTa (needs a GPU)
+python results/report.py                      # the latest results of every model, from results/logs/
 python results/figure_code/report_figures.py  # the report figures, saved to results/figures/
 ```
+
+| Flag | TF-IDF | BiLSTM | RoBERTa | What it does |
+| --- | --- | --- | --- | --- |
+| (none) | yes | yes | yes | train (RoBERTa: load the saved model), then report dev results |
+| `--train` | | | yes | train and save the best epoch to `models/roberta/checkpoint/` |
+| `--resume-training` | | | yes | continue an interrupted `--train` |
+| `--test` | yes | yes | yes | also report every test set |
+| `--analysis` | yes | yes | yes | also report context sensitivity and interpretability |
+| `--quick` | yes | yes | yes | a small subset, to check the code runs (nothing saved) |
+
+Each full run saves its output to `results/logs/<model>.txt` and its charts to `results/figures/`.
+
+## Evaluation
+
+| Set | What it measures |
+| --- | --- |
+| Dev (changemyview) | picks the settings and the best epoch; always reported |
+| Seen test (changemyview) | held-out pairs from the subreddit the models train on |
+| Unseen test (17 subreddits) | the other SHP subreddits, never trained on: does the model generalize? |
+| Persuasion test (Winning Arguments) | `labels = 1` if comment A's author earned a delta: persuasion, not upvotes |
+
+Every set reports accuracy on all pairs, on similar-length pairs (the longer comment is under
+1.25x the shorter) and on length-balanced pairs, each next to the length baseline (always pick
+the longer comment), which a useful model has to beat.
 
 ## Layout
 

@@ -1,16 +1,31 @@
 """
 Fine-tunes pretrained roberta-base as a comment scorer. The model reads a post and one comment
 and gives the comment a single score, the neural version of TF-IDF(A) - TF-IDF(B). A pair is
-predicted as labels = 1 (comment A got more upvotes) if score(A) > score(B). Training minimizes
-the loss of P(A wins) = sigmoid(score(A) - score(B)). The best epoch on the dev set is saved.
-The full training state is saved after every epoch, so an interrupted run can be continued.
+predicted as labels = 1 (comment A got more upvotes) if score(A) > score(B):
 
-To run:
-    --train: train the model on the changemyview training pairs, save the best epoch to checkpoint/
-    --resume-training: continue an interrupted --train from the last completed epoch saved in
-        resume_checkpoint/ (use the same settings, including --quick or not)
-    --test: evaluate the model on the changemyview dev set, the seen test sets
-    --quick: use only a small random subset of the training and dev pairs, for quick experiments
+    post + comment A --> RoBERTa --> score(A) -+
+                                               +--> sigmoid(score(A) - score(B)) = P(A wins)
+    post + comment B --> RoBERTa --> score(B) -+
+                      (same weights)
+
+Training minimizes the loss of P(A wins). Each (post, comment) is one sequence of at most 512
+tokens; when it is longer, tokens are cut from whichever of the post or comment is longer
+(truncation="longest_first"), so a long post does not crowd out the comment. With USE_LENGTH, a
+fixed weight * log(1 + words) is added to each score. The settings (AdamW, learning rate, warmup,
+batch size, epochs) are the constants below.
+
+The best epoch on dev is saved to checkpoint/, which --test loads. The full training state is
+saved after every epoch to resume_checkpoint/, so an interrupted run can be continued.
+
+Run:
+    python models/roberta/train.py --train --test   train, then report dev and all test sets
+    --train: train on the changemyview training pairs, save the best epoch to checkpoint/
+    --resume-training: continue an interrupted --train from resume_checkpoint/ (use the same
+        settings, including --quick or not)
+    --test: report the dev set and every test set, with the model in checkpoint/ (or the one
+        just trained with --train)
+    --analysis: also report context sensitivity and interpretability (occlusion)
+    --quick: use only a small random subset of the training and dev pairs, to check the code runs
 """
 import copy
 import os
