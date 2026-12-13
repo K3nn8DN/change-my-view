@@ -32,8 +32,7 @@ from data.load_data import (UNK, balance_length, build_vocabulary, encode,
                             load_training_data, tokenize, words)   
 from results.metrics.accuracy import accuracy
 from results.metrics.cost import report_cost
-from results.run_log import save_output
-from results.run_report import dev_report, test_report, analysis_report
+from results.report import save_output, dev_report, test_report, analysis_report
 
 # Settings to tune on the dev set
 EMBEDDING_SIZE = 100     # numbers per word vector (with GloVe: 50, 100, 200 or 300)

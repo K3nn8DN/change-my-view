@@ -5,24 +5,14 @@ and swapped for another pair's post. F1 that rises with more post and drops with
 means the model uses the context; flat F1 means it ignores it.
 
 TF-IDF never reads the post, so its line is flat.
-run_report.analysis_report runs it with --analysis.
+results/report.py runs it (analysis_report) with --analysis.
 """
 import numpy as np
 import pandas as pd
 
-from results.metrics.accuracy import accuracy
+from results.metrics.accuracy import accuracy, f1
 
 POST_WORDS = (0, 50, 100, 200, None)  # how much of the post each version keeps; None = all of it
-
-
-def f1(predictions, labels):
-    """F1 with "A won" as the positive class, the same number confusion_report prints, but
-    returned so it can go in a table."""
-    predictions, labels = np.asarray(predictions), np.asarray(labels)
-    true_positive = np.sum((predictions == 1) & (labels == 1))
-    precision = true_positive / max(np.sum(predictions == 1), 1)
-    recall = true_positive / max(np.sum(labels == 1), 1)
-    return float(2 * precision * recall / max(precision + recall, 1e-12))
 
 
 def cut_posts(pairs, post_words):

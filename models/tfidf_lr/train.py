@@ -17,8 +17,7 @@ from scipy import sparse
 sys.path.append(str(Path(__file__).resolve().parents[2]))  # the repo root, so we can import data/
 from data.load_data import load_training_data, tokenize, words
 from results.metrics.cost import report_cost
-from results.run_log import save_output
-from results.run_report import dev_report, test_report, analysis_report
+from results.report import save_output, dev_report, test_report, analysis_report
 
 QUICK_PAIRS = 500  # pairs used by --quick  
 
@@ -231,7 +230,7 @@ if __name__ == "__main__":
     
     majority_label = int(train["labels"].mean() >= 0.5)  # the label more common in train
     dev_features = pair_features(tfidf, dev)
-    dev_report("tfidf_lr", predict_probability, dev, majority_label)
+    dev_report("tfidf_lr", predict_probability, dev, majority_label, quick=quick)
     top_words(model, tfidf)
     compare_with_sklearn(model, train_features, train["labels"], dev_features)
 

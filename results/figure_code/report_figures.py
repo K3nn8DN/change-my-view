@@ -1,5 +1,5 @@
 """
-The two figures in the final report, rebuilt from files already in the repo, so no model has to be
+The figures in the final report, rebuilt from files already in the repo, so no model has to be
 retrained to draw them:
 
     Figure 1  report_length_shortcut.png   how often the longer comment wins, by length ratio
@@ -17,6 +17,7 @@ Run from the repo root, after data/report.py and the three training scripts with
     python results/figure_code/report_figures.py
 """
 import re
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -27,11 +28,13 @@ import numpy as np
 from matplotlib.lines import Line2D
 
 REPO = Path(__file__).resolve().parents[2]
-STATS = REPO / "data" / "dataset_stats.md"
-LOGS = REPO / "results" / "logs"
-OUTPUT = Path(__file__).resolve().parents[1] / "figures"
+sys.path.insert(0, str(REPO))  # the repo root, so results/ imports when this runs as a script
+from results.metrics.accuracy import margin  # noqa: E402
+from results.metrics.generalization import GROUPS, pooled, test_results_from_log  # noqa: E402
+from results.report import CHARTS as OUTPUT, DISPLAY_NAMES as MODELS  # noqa: E402
+from results.report import block, number, results_by_model  # noqa: E402
 
-MODELS = {"tfidf_lr": "TF-IDF + LR", "bilstm": "BiLSTM", "roberta": "RoBERTa"}
+STATS = REPO / "data" / "dataset_stats.md"
 COLORS = {"tfidf_lr": "#257de0", "bilstm": "#f47230", "roberta": "#00b894"}  # one hue per model
 INK, MUTED, GRID = "#191919", "#666666", "#e5e5e5"
 
@@ -40,13 +43,11 @@ plt.rcParams.update({"font.family": "DejaVu Serif", "font.size": 9,
                      "axes.edgecolor": MUTED, "xtick.color": "#444444", "ytick.color": "#444444"})
 
 
-def margin(accuracy, pairs):
-    """Half of the 95% confidence interval, the same formula as results/metrics/accuracy.margin
-    (copied so this script does not have to load the dataset code)."""
-    return 1.96 * np.sqrt(accuracy * (1 - accuracy) / pairs)
+# Reading the numbers: from data/dataset_stats.md, and from the logs with the shared readers in
+# results/report.py and results/metrics/generalization.py
 
+LOGS = results_by_model()  # {model: the text of results/logs/<model>.txt}
 
-# Reading the numbers
 
 def length_ratio_table():
     """(length ratio bucket, pairs, % the longer comment wins) per row of section 6 of
@@ -57,56 +58,35 @@ def length_ratio_table():
     return [(bucket, int(pairs), float(win)) for bucket, pairs, win in rows]
 
 
-def read_log(model):
-    """The text of results/logs/<model>.txt. The logs were written on Windows, where the ± sign
-    is not UTF-8, so undecodable bytes are replaced."""
-    return (LOGS / f"{model}.txt").read_text(encoding="utf-8", errors="replace")
+def dev_balanced(log):
+    """(length-balanced accuracy, pairs) on dev."""
+    dev = block(log, "Dev (changemyview)")
+    return (float(number(r"Length-balanced accuracy:", dev)),
+            int(number(r"Length-balanced accuracy: [\d.]+ \S+ [\d.]+ on", dev)))
 
 
-def balanced_result(log, title):
-    """(length-balanced accuracy, pairs) from the block that starts with title, e.g.
-    'Dev (changemyview)'. The first such block in the log is used."""
-    block = log.split(title, 1)[1]
-    match = re.search(r"Length-balanced accuracy: ([\d.]+) .*? on (\d+) pairs", block)
-    return float(match.group(1)), int(match.group(2))
-
-
-def unseen_balanced(log):
-    """(pooled length-balanced accuracy, pairs) over the 17 unseen subreddits, from the
-    Generalization table at the end of the log."""
-    table = log.split("Generalization\n==============")[1]
-    pairs = sum(int(n) for n in re.findall(r"^\S+\s+Unseen\s+\d+\s+[\d.]+\s+(\d+)", table, re.M))
-    accuracy = float(re.search(r"unseen pooled ([\d.]+).*\[length-balanced pairs\]", table).group(1))
-    return accuracy, pairs
-
-
-def all_pairs_result(log, title):
-    """(accuracy, pairs, length baseline accuracy) on all pairs, from the block that starts with
-    title."""
-    block = log.split(title, 1)[1]
-    match = re.search(r"Accuracy: ([\d.]+) .*? on (\d+) pairs \(length baseline ([\d.]+)\)", block)
-    return float(match.group(1)), int(match.group(2)), float(match.group(3))
-
-
-def unseen_all_pairs(log):
-    """(pooled accuracy, pairs, pooled length baseline) over the 17 unseen subreddits. The log
-    prints the models' pooled accuracy; the baseline's is pooled here from each subreddit's block."""
-    blocks = re.findall(r"Unseen test \(\w+\)\nAccuracy: [\d.]+ .*? on (\d+) pairs "
-                        r"\(length baseline ([\d.]+)\)", log)
-    pairs = sum(int(n) for n, _ in blocks)
-    baseline = sum(int(n) * float(b) for n, b in blocks) / pairs
-    table = log.split("Generalization\n==============")[1]
-    accuracy = float(re.search(r"unseen pooled ([\d.]+).*\[all pairs\]", table).group(1))
-    return accuracy, pairs, baseline
+def test_results(log):
+    """The changemyview test, the 17 unseen subreddits pooled, and Winning Arguments, in that order:
+    accuracy and pairs on all pairs and on length-balanced pairs, from the log's generalization
+    table, and the length baseline on all pairs, pooled over each group's test sets."""
+    table = test_results_from_log(log)
+    rows = []
+    for group in GROUPS:  # Seen (changemyview), Unseen, Persuasion (Winning Arguments)
+        sets = table[group]
+        pairs = sum(result["pairs"] for result in sets.values())
+        baseline = sum(result["pairs"] * float(number(r"\(length baseline",
+                                                      block(log, f"{group} test ({name})")))
+                       for name, result in sets.items()) / pairs
+        rows.append({"accuracy": pooled(sets), "pairs": pairs, "baseline": baseline,
+                     "balanced": pooled(sets, "balanced"),
+                     "balanced_pairs": sum(result["balanced_pairs"] for result in sets.values())})
+    return rows
 
 
 def model_results(model):
-    """Length-balanced (accuracy, pairs) on the four evaluation sets, in chart order."""
-    log = read_log(model)
-    return [balanced_result(log, "Dev (changemyview)"),
-            balanced_result(log, "Seen test (changemyview)"),
-            unseen_balanced(log),
-            balanced_result(log, "Persuasion test (Winning Arguments)")]
+    """Length-balanced (accuracy, pairs) on dev and the three test groups, in chart order."""
+    log = LOGS[model]
+    return [dev_balanced(log)] + [(row["balanced"], row["balanced_pairs"]) for row in test_results(log)]
 
 
 # The figures
@@ -168,11 +148,9 @@ def comparison_chart(path):
     sets = ["CMV test", "17 unseen\nsubreddits", "Winning\nArguments"]
     all_pairs, balanced = {}, {}
     for model in MODELS:
-        log = read_log(model)
-        all_pairs[model] = [all_pairs_result(log, "Seen test (changemyview)"), unseen_all_pairs(log),
-                            all_pairs_result(log, "Persuasion test (Winning Arguments)")]
-        balanced[model] = [balanced_result(log, "Seen test (changemyview)"), unseen_balanced(log),
-                           balanced_result(log, "Persuasion test (Winning Arguments)")]
+        rows = test_results(LOGS[model])
+        all_pairs[model] = [(row["accuracy"], row["pairs"], row["baseline"]) for row in rows]
+        balanced[model] = [(row["balanced"], row["balanced_pairs"]) for row in rows]
     baselines = [baseline for _, _, baseline in all_pairs["tfidf_lr"]]
 
     figure, (left, right) = plt.subplots(1, 2, figsize=(7.0, 2.7))
@@ -229,18 +207,18 @@ def roc_panel(model):
     return image.crop((left - 56, top - 4, right + 4, bottom + 34))
 
 
-# The TF-IDF log was saved before run_report printed the length-balanced AUC, so its values are
+# The TF-IDF log was saved before the report printed the length-balanced AUC, so its values are
 # copied from the legend of tfidf_lr_dev.png. Rerunning models/tfidf_lr/train.py makes this unused.
 SAVED_AUC = {"tfidf_lr": (0.545, 0.503)}
 
 
 def length_balanced_auc(model):
     """(model AUC, length baseline AUC) on the length-balanced dev pairs, from the log."""
-    match = re.search(r"Length-balanced ROC AUC: ([\d.]+) \(length baseline ([\d.]+)\)",
-                      read_log(model))
-    if match is None:
+    log = LOGS[model]
+    value = number(r"Length-balanced ROC AUC:", log)
+    if not value:
         return SAVED_AUC[model]
-    return float(match.group(1)), float(match.group(2))
+    return float(value), float(number(r"Length-balanced ROC AUC: [\d.]+ \(length baseline", log))
 
 
 def roc_combined_chart(path):
@@ -254,7 +232,7 @@ def roc_combined_chart(path):
         model_auc, baseline_auc = length_balanced_auc(model)
         axis.text(0.97, 0.06, f"AUC {model_auc:.3f}\nbaseline {baseline_auc:.3f}",
                   transform=axis.transAxes, ha="right", va="bottom", fontsize=8.5, color=INK)
-    handles = [Line2D([], [], color="#1f77b4", lw=2, label="Model"),  # the colors roc.py drew
+    handles = [Line2D([], [], color="#1f77b4", lw=2, label="Model"),  # the colors charts.py draws
                Line2D([], [], color="#ff7f0e", lw=2, label="Length baseline"),
                Line2D([], [], color="gray", lw=1.5, ls="--", label="Random guessing")]
     figure.legend(handles=handles, loc="lower center", ncol=3, frameon=False, fontsize=8.5,

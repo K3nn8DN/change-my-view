@@ -28,9 +28,8 @@ from data.load_data import balance_length, load_training_data, words
 from sklearn.linear_model import LogisticRegression
 
 from results.metrics.cost import report_cost
-from results.run_log import save_output
 from results.metrics.accuracy import accuracy
-from results.run_report import dev_report, test_report, analysis_report
+from results.report import save_output, dev_report, test_report, analysis_report
 
 
 # Model settings.
