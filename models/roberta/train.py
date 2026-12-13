@@ -249,6 +249,7 @@ class RoBERTa:
     def save(self, directory):
         """Saves the model and the tokenizer, so they can be loaded again with from_pretrained."""
         self.model.save_pretrained(directory)
+        self.tokenizer.save_pretrained(directory)
         
         # Allow test to load the same length weight used in training
         (Path(directory) / "length_weight.txt").write_text(str(self.length_weight))
