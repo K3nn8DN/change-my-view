@@ -18,7 +18,7 @@ from results.metrics.accuracy import confusion_report, length_scores  # noqa: E4
 from results.visualizations.roc import auc, plot_roc  # noqa: E402
 from train import LogisticRegression, Tfidf, pair_features  # noqa: E402
 
-CHART_PATH = REPO / "results" / "visualizations" / "tfidf_lr_dev.png"
+CHART_PATH = REPO / "results" / "visualizations" / "figures" / "tfidf_lr_dev.png"
 
 
 if __name__ == "__main__":

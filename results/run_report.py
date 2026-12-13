@@ -2,7 +2,7 @@
 The report every model prints after training, in one place, so changing the report means
 changing this file. dev_report prints the dev results, test_report the test sets and the
 generalization summary. The calculations are in results/metrics/, the charts in
-results/visualizations/.
+results/visualizations/ (images saved in its figures/ folder).
 
 Use it in a training script, with the model's name as in save_output:
     from results.run_report import dev_report, test_report, analysis_report
@@ -28,7 +28,7 @@ from results.visualizations.interpretability_chart import word_effects_chart
 THRESHOLD = 0.5
 # Model name (as in save_output) -> the name shown in charts
 DISPLAY_NAMES = {"tfidf_lr": "TF-IDF + LR", "bilstm": "BiLSTM", "roberta": "RoBERTa"}
-CHARTS = RESULTS / "visualizations"  # <model>_dev.png and <model>_generalization.png
+CHARTS = RESULTS / "visualizations" / "figures"  # <model>_dev.png and <model>_generalization.png
 
 
 def dev_report(model, predict_probability, dev, majority_label, *,

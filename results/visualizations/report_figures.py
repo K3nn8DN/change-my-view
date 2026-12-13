@@ -29,7 +29,7 @@ from matplotlib.lines import Line2D
 REPO = Path(__file__).resolve().parents[2]
 STATS = REPO / "data" / "dataset_stats.md"
 LOGS = REPO / "results" / "logs"
-OUTPUT = Path(__file__).resolve().parent
+OUTPUT = Path(__file__).resolve().parent / "figures"
 
 MODELS = {"tfidf_lr": "TF-IDF + LR", "bilstm": "BiLSTM", "roberta": "RoBERTa"}
 COLORS = {"tfidf_lr": "#257de0", "bilstm": "#f47230", "roberta": "#00b894"}  # one hue per model
@@ -215,7 +215,7 @@ def comparison_chart(path):
 
 
 def roc_panel(model):
-    """The right-hand (length-balanced) ROC panel of results/visualizations/<model>_dev.png, with
+    """The right-hand (length-balanced) ROC panel of results/visualizations/figures/<model>_dev.png, with
     its tick labels, and its small legend blanked out. The panel is found by its frame: the
     columns and rows where long dark lines run."""
     image = Image.open(OUTPUT / f"{model}_dev.png").convert("RGB")
