@@ -40,6 +40,7 @@ python data/report.py            # data statistics, written to data/dataset_stat
 python models/tfidf_lr/train.py  # TF-IDF + logistic regression
 python models/roberta/train.py   # fine-tuned RoBERTa (more instructions in models/roberta/README.md)
 python models/bilstm/train.py  # BILSTM
+python results/visualizations/report_figures.py  # the two figures in the final report, from the logs
 ```
 
 ## Layout
