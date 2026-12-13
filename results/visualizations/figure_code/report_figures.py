@@ -26,10 +26,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-REPO = Path(__file__).resolve().parents[2]
+REPO = Path(__file__).resolve().parents[3]
 STATS = REPO / "data" / "dataset_stats.md"
 LOGS = REPO / "results" / "logs"
-OUTPUT = Path(__file__).resolve().parent / "figures"
+OUTPUT = Path(__file__).resolve().parents[1] / "figures"
 
 MODELS = {"tfidf_lr": "TF-IDF + LR", "bilstm": "BiLSTM", "roberta": "RoBERTa"}
 COLORS = {"tfidf_lr": "#257de0", "bilstm": "#f47230", "roberta": "#00b894"}  # one hue per model
