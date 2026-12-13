@@ -1,12 +1,19 @@
 9924 train pairs, 1615 dev pairs
 
-Training time: 41.3 s | parameters: 136,098 | peak memory of the run: not available on Windows
+Training time: 142.4 s | parameters: 136,098 | peak memory of the run: 602 MB
 
 Dev (changemyview)
-Accuracy: 0.7096 ± 0.022 on 1615 pairs (length baseline 0.7108)
-Similar-length accuracy: 0.5258 ± 0.067 on 213 pairs (length baseline 0.5493)
-Length-balanced accuracy: 0.5198 ± 0.032 on 933 pairs (length baseline 0.4995)
+Accuracy: 0.7096 Â± 0.022 on 1615 pairs (length baseline 0.7108)
+Similar-length accuracy: 0.5258 Â± 0.067 on 213 pairs (length baseline 0.5493)
+Length-balanced accuracy: 0.5198 Â± 0.032 on 933 pairs (length baseline 0.4995)
 Majority baseline (always guess B): 0.4848
+
+Confusion matrix
+                 A won   B won
+    said A won     561     198
+    said B won     271     585
+    Accuracy 0.710   Precision 0.739   Recall 0.674   F1 0.705
+ROC AUC: 0.791
 
 Accuracy by length ratio
 Longer comment is  Pairs  Accuracy  Length baseline
@@ -16,6 +23,9 @@ Longer comment is  Pairs  Accuracy  Length baseline
              2-3x    283    0.7067           0.7102
              3-5x    329    0.7903           0.7842
               5x+    400    0.8525           0.8550
+
+Length-balanced ROC AUC: 0.545 (length baseline 0.503)
+ROC curves saved to /content/change-my-view/results/figures/tfidf_lr_dev.png
 
 Top 15 words that help a comment win:
     <num>: 2.1342 (in 3323 comments)
@@ -54,117 +64,117 @@ Top 15 words that hurt a comment:
 Scikit-learn prediction agreement: 0.9777 (97.8%)
 
 Seen test (changemyview)
-Accuracy: 0.7004 ± 0.038 on 564 pairs (length baseline 0.6968)
-Similar-length accuracy: 0.5921 ± 0.110 on 76 pairs (length baseline 0.5526)
-Length-balanced accuracy: 0.5539 ± 0.053 on 343 pairs (length baseline 0.5015)
+Accuracy: 0.7004 Â± 0.038 on 564 pairs (length baseline 0.6968)
+Similar-length accuracy: 0.5921 Â± 0.110 on 76 pairs (length baseline 0.5526)
+Length-balanced accuracy: 0.5539 Â± 0.053 on 343 pairs (length baseline 0.5015)
 Majority baseline (always guess B): 0.4965
 
 Unseen test (askacademia)
-Accuracy: 0.6523 ± 0.047 on 394 pairs (length baseline 0.6193)
-Similar-length accuracy: 0.6000 ± 0.143 on 45 pairs (length baseline 0.5111)
-Length-balanced accuracy: 0.5420 ± 0.058 on 286 pairs (length baseline 0.5035)
+Accuracy: 0.6523 Â± 0.047 on 394 pairs (length baseline 0.6193)
+Similar-length accuracy: 0.6000 Â± 0.143 on 45 pairs (length baseline 0.5111)
+Length-balanced accuracy: 0.5420 Â± 0.058 on 286 pairs (length baseline 0.5035)
 Majority baseline (always guess B): 0.5254
 
 Unseen test (askanthropology)
-Accuracy: 0.8131 ± 0.074 on 107 pairs (length baseline 0.7477)
-Similar-length accuracy: 0.7500 ± 0.212 on 16 pairs (length baseline 0.5000)
-Length-balanced accuracy: 0.6400 ± 0.133 on 50 pairs (length baseline 0.5000)
+Accuracy: 0.8131 Â± 0.074 on 107 pairs (length baseline 0.7477)
+Similar-length accuracy: 0.7500 Â± 0.212 on 16 pairs (length baseline 0.5000)
+Length-balanced accuracy: 0.6400 Â± 0.133 on 50 pairs (length baseline 0.5000)
 Majority baseline (always guess B): 0.4953
 
 Unseen test (askbaking)
-Accuracy: 0.6694 ± 0.059 on 248 pairs (length baseline 0.6331)
-Similar-length accuracy: 0.6429 ± 0.177 on 28 pairs (length baseline 0.4286)
-Length-balanced accuracy: 0.5543 ± 0.074 on 175 pairs (length baseline 0.4971)
+Accuracy: 0.6694 Â± 0.059 on 248 pairs (length baseline 0.6331)
+Similar-length accuracy: 0.6429 Â± 0.177 on 28 pairs (length baseline 0.4286)
+Length-balanced accuracy: 0.5543 Â± 0.074 on 175 pairs (length baseline 0.4971)
 Majority baseline (always guess B): 0.5202
 
 Unseen test (askcarguys)
-Accuracy: 0.6122 ± 0.136 on 49 pairs (length baseline 0.6122)
-Similar-length accuracy: 0.7500 ± 0.424 on 4 pairs (length baseline 0.5000)
-Length-balanced accuracy: 0.5312 ± 0.173 on 32 pairs (length baseline 0.5000)
+Accuracy: 0.6122 Â± 0.136 on 49 pairs (length baseline 0.6122)
+Similar-length accuracy: 0.7500 Â± 0.424 on 4 pairs (length baseline 0.5000)
+Length-balanced accuracy: 0.5312 Â± 0.173 on 32 pairs (length baseline 0.5000)
 Majority baseline (always guess B): 0.5510
 
 Unseen test (askculinary)
-Accuracy: 0.6509 ± 0.035 on 696 pairs (length baseline 0.6408)
-Similar-length accuracy: 0.5581 ± 0.105 on 86 pairs (length baseline 0.4884)
-Length-balanced accuracy: 0.5193 ± 0.044 on 493 pairs (length baseline 0.5030)
+Accuracy: 0.6509 Â± 0.035 on 696 pairs (length baseline 0.6408)
+Similar-length accuracy: 0.5581 Â± 0.105 on 86 pairs (length baseline 0.4884)
+Length-balanced accuracy: 0.5193 Â± 0.044 on 493 pairs (length baseline 0.5030)
 Majority baseline (always guess B): 0.4943
 
 Unseen test (askdocs)
-Accuracy: 0.6465 ± 0.094 on 99 pairs (length baseline 0.6162)
-Similar-length accuracy: 0.6667 ± 0.218 on 18 pairs (length baseline 0.3889)
-Length-balanced accuracy: 0.5507 ± 0.117 on 69 pairs (length baseline 0.4928)
+Accuracy: 0.6465 Â± 0.094 on 99 pairs (length baseline 0.6162)
+Similar-length accuracy: 0.6667 Â± 0.218 on 18 pairs (length baseline 0.3889)
+Length-balanced accuracy: 0.5507 Â± 0.117 on 69 pairs (length baseline 0.4928)
 Majority baseline (always guess B): 0.5152
 
 Unseen test (askengineers)
-Accuracy: 0.6175 ± 0.037 on 651 pairs (length baseline 0.6190)
-Similar-length accuracy: 0.5161 ± 0.124 on 62 pairs (length baseline 0.5323)
-Length-balanced accuracy: 0.5061 ± 0.044 on 494 pairs (length baseline 0.4980)
+Accuracy: 0.6175 Â± 0.037 on 651 pairs (length baseline 0.6190)
+Similar-length accuracy: 0.5161 Â± 0.124 on 62 pairs (length baseline 0.5323)
+Length-balanced accuracy: 0.5061 Â± 0.044 on 494 pairs (length baseline 0.4980)
 Majority baseline (always guess B): 0.4885
 
 Unseen test (askhistorians)
-Accuracy: 0.8310 ± 0.087 on 71 pairs (length baseline 0.8732)
-Similar-length accuracy: 0.0000 ± 0.000 on 3 pairs (length baseline 0.3333)
-Length-balanced accuracy: 0.3571 ± 0.251 on 14 pairs (length baseline 0.5000)
+Accuracy: 0.8310 Â± 0.087 on 71 pairs (length baseline 0.8732)
+Similar-length accuracy: 0.0000 Â± 0.000 on 3 pairs (length baseline 0.3333)
+Length-balanced accuracy: 0.3571 Â± 0.251 on 14 pairs (length baseline 0.5000)
 Majority baseline (always guess B): 0.5634
 
 Unseen test (askhr)
-Accuracy: 0.6204 ± 0.081 on 137 pairs (length baseline 0.6350)
-Similar-length accuracy: 0.4348 ± 0.203 on 23 pairs (length baseline 0.3478)
-Length-balanced accuracy: 0.4588 ± 0.106 on 85 pairs (length baseline 0.4941)
+Accuracy: 0.6204 Â± 0.081 on 137 pairs (length baseline 0.6350)
+Similar-length accuracy: 0.4348 Â± 0.203 on 23 pairs (length baseline 0.3478)
+Length-balanced accuracy: 0.4588 Â± 0.106 on 85 pairs (length baseline 0.4941)
 Majority baseline (always guess B): 0.4891
 
 Unseen test (askphilosophy)
-Accuracy: 0.6449 ± 0.060 on 245 pairs (length baseline 0.6367)
-Similar-length accuracy: 0.5200 ± 0.196 on 25 pairs (length baseline 0.4400)
-Length-balanced accuracy: 0.5122 ± 0.077 on 164 pairs (length baseline 0.4939)
+Accuracy: 0.6449 Â± 0.060 on 245 pairs (length baseline 0.6367)
+Similar-length accuracy: 0.5200 Â± 0.196 on 25 pairs (length baseline 0.4400)
+Length-balanced accuracy: 0.5122 Â± 0.077 on 164 pairs (length baseline 0.4939)
 Majority baseline (always guess B): 0.4898
 
 Unseen test (askphysics)
-Accuracy: 0.6872 ± 0.068 on 179 pairs (length baseline 0.6704)
-Similar-length accuracy: 0.7333 ± 0.224 on 15 pairs (length baseline 0.5333)
-Length-balanced accuracy: 0.5424 ± 0.090 on 118 pairs (length baseline 0.5000)
+Accuracy: 0.6872 Â± 0.068 on 179 pairs (length baseline 0.6704)
+Similar-length accuracy: 0.7333 Â± 0.224 on 15 pairs (length baseline 0.5333)
+Length-balanced accuracy: 0.5424 Â± 0.090 on 118 pairs (length baseline 0.5000)
 Majority baseline (always guess B): 0.4749
 
 Unseen test (askscience)
-Accuracy: 0.6719 ± 0.051 on 320 pairs (length baseline 0.6469)
-Similar-length accuracy: 0.6304 ± 0.139 on 46 pairs (length baseline 0.4565)
-Length-balanced accuracy: 0.5300 ± 0.066 on 217 pairs (length baseline 0.5023)
+Accuracy: 0.6719 Â± 0.051 on 320 pairs (length baseline 0.6469)
+Similar-length accuracy: 0.6304 Â± 0.139 on 46 pairs (length baseline 0.4565)
+Length-balanced accuracy: 0.5300 Â± 0.066 on 217 pairs (length baseline 0.5023)
 Majority baseline (always guess B): 0.5031
 
 Unseen test (asksciencefiction)
-Accuracy: 0.7394 ± 0.033 on 683 pairs (length baseline 0.7584)
-Similar-length accuracy: 0.5303 ± 0.120 on 66 pairs (length baseline 0.6667)
-Length-balanced accuracy: 0.5268 ± 0.053 on 336 pairs (length baseline 0.5089)
+Accuracy: 0.7394 Â± 0.033 on 683 pairs (length baseline 0.7584)
+Similar-length accuracy: 0.5303 Â± 0.120 on 66 pairs (length baseline 0.6667)
+Length-balanced accuracy: 0.5268 Â± 0.053 on 336 pairs (length baseline 0.5089)
 Majority baseline (always guess B): 0.5051
 
 Unseen test (asksocialscience)
-Accuracy: 0.6479 ± 0.111 on 71 pairs (length baseline 0.6620)
-Similar-length accuracy: 0.4444 ± 0.325 on 9 pairs (length baseline 0.2222)
-Length-balanced accuracy: 0.4474 ± 0.158 on 38 pairs (length baseline 0.5000)
+Accuracy: 0.6479 Â± 0.111 on 71 pairs (length baseline 0.6620)
+Similar-length accuracy: 0.4444 Â± 0.325 on 9 pairs (length baseline 0.2222)
+Length-balanced accuracy: 0.4474 Â± 0.158 on 38 pairs (length baseline 0.5000)
 Majority baseline (always guess B): 0.3944
 
 Unseen test (askvet)
-Accuracy: 0.6944 ± 0.106 on 72 pairs (length baseline 0.6667)
-Similar-length accuracy: 0.5714 ± 0.259 on 14 pairs (length baseline 0.5714)
-Length-balanced accuracy: 0.5532 ± 0.142 on 47 pairs (length baseline 0.4894)
+Accuracy: 0.6944 Â± 0.106 on 72 pairs (length baseline 0.6667)
+Similar-length accuracy: 0.5714 Â± 0.259 on 14 pairs (length baseline 0.5714)
+Length-balanced accuracy: 0.5532 Â± 0.142 on 47 pairs (length baseline 0.4894)
 Majority baseline (always guess B): 0.5972
 
 Unseen test (explainlikeimfive)
-Accuracy: 0.7148 ± 0.039 on 526 pairs (length baseline 0.6825)
-Similar-length accuracy: 0.6824 ± 0.099 on 85 pairs (length baseline 0.4824)
-Length-balanced accuracy: 0.5657 ± 0.054 on 327 pairs (length baseline 0.5015)
+Accuracy: 0.7148 Â± 0.039 on 526 pairs (length baseline 0.6825)
+Similar-length accuracy: 0.6824 Â± 0.099 on 85 pairs (length baseline 0.4824)
+Length-balanced accuracy: 0.5657 Â± 0.054 on 327 pairs (length baseline 0.5015)
 Majority baseline (always guess B): 0.4791
 
 Unseen test (legaladvice)
-Accuracy: 0.5906 ± 0.048 on 403 pairs (length baseline 0.6030)
-Similar-length accuracy: 0.4750 ± 0.155 on 40 pairs (length baseline 0.4500)
-Length-balanced accuracy: 0.4754 ± 0.056 on 305 pairs (length baseline 0.5016)
+Accuracy: 0.5906 Â± 0.048 on 403 pairs (length baseline 0.6030)
+Similar-length accuracy: 0.4750 Â± 0.155 on 40 pairs (length baseline 0.4500)
+Length-balanced accuracy: 0.4754 Â± 0.056 on 305 pairs (length baseline 0.5016)
 Majority baseline (always guess B): 0.5186
 
 Persuasion test (Winning Arguments)
-Accuracy: 0.6155 ± 0.015 on 4120 pairs (length baseline 0.6245)
-Similar-length accuracy: 0.5411 ± 0.032 on 961 pairs (length baseline 0.5380)
-Length-balanced accuracy: 0.5200 ± 0.018 on 3098 pairs (length baseline 0.5006)
+Accuracy: 0.6155 Â± 0.015 on 4120 pairs (length baseline 0.6245)
+Similar-length accuracy: 0.5411 Â± 0.032 on 961 pairs (length baseline 0.5380)
+Length-balanced accuracy: 0.5200 Â± 0.018 on 3098 pairs (length baseline 0.5006)
 Majority baseline (always guess B): 0.5024
 
 Generalization
@@ -192,4 +202,55 @@ Winning Arguments       Persuasion   4120    0.6155        3098    0.5200
 
 Seen 0.7004 | unseen pooled 0.6694, unseen average 0.6767 | gap (seen - unseen pooled) +0.0310  [all pairs]
 Seen 0.5539 | unseen pooled 0.5237, unseen average 0.5184 | gap (seen - unseen pooled) +0.0302  [length-balanced pairs]
-Generalization chart saved to D:\workspace\projects\change-my-view\results\visualizations\tfidf_lr_generalization.png
+Generalization chart saved to /content/change-my-view/results/figures/tfidf_lr_generalization.png
+
+Context sensitivity
+===================
+      Post     F1  Accuracy
+   0 words 0.7052    0.7096
+  50 words 0.7052    0.7096
+ 100 words 0.7052    0.7096
+ 200 words 0.7052    0.7096
+Whole post 0.7052    0.7096
+Wrong post 0.7052    0.7096
+F1 gained from the post (whole - none): +0.0000 | F1 lost with the wrong post (whole - wrong): +0.0000
+
+Interpretability (occlusion)
+============================
+Average size of a word's effect: 0.0038 (25219 words hidden in 399 comments)
+
+Top 15 words that help a comment win (hiding them lowers its chance):
+    minimum: +0.0188 (in 12 comments)
+    transgender: +0.0169 (in 10 comments)
+    job: +0.0157 (in 23 comments)
+    food: +0.0147 (in 16 comments)
+    man: +0.0126 (in 24 comments)
+    hours: +0.0123 (in 10 comments)
+    clearly: +0.0119 (in 11 comments)
+    literally: +0.0113 (in 18 comments)
+    apply: +0.0105 (in 14 comments)
+    companies: +0.0105 (in 10 comments)
+    post: +0.0103 (in 15 comments)
+    solution: +0.0101 (in 14 comments)
+    respect: +0.0097 (in 11 comments)
+    action: +0.0093 (in 10 comments)
+    term: +0.0091 (in 17 comments)
+
+Top 15 words that hurt a comment (hiding them raises its chance):
+    gender: -0.0148 (in 26 comments)
+    language: -0.0143 (in 11 comments)
+    sometimes: -0.0131 (in 11 comments)
+    hard: -0.0121 (in 21 comments)
+    fair: -0.0117 (in 13 comments)
+    sports: -0.0111 (in 12 comments)
+    beliefs: -0.0108 (in 11 comments)
+    small: -0.0107 (in 17 comments)
+    death: -0.0098 (in 10 comments)
+    true: -0.0097 (in 22 comments)
+    agree: -0.0096 (in 51 comments)
+    certainly: -0.0089 (in 18 comments)
+    feel: -0.0082 (in 30 comments)
+    put: -0.0081 (in 22 comments)
+    business: -0.0081 (in 17 comments)
+Context chart saved to /content/change-my-view/results/figures/tfidf_lr_context.png
+Interpretability chart saved to /content/change-my-view/results/figures/tfidf_lr_words.png
