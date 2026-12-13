@@ -14,7 +14,7 @@ retrained to draw them:
               the models' probabilities, so the panels are cut from the saved charts)
 
 Run from the repo root, after data/report.py and the three training scripts with --test:
-    python results/visualizations/report_figures.py
+    python results/figure_code/report_figures.py
 """
 import re
 from pathlib import Path
@@ -26,7 +26,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.lines import Line2D
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 STATS = REPO / "data" / "dataset_stats.md"
 LOGS = REPO / "results" / "logs"
 OUTPUT = Path(__file__).resolve().parents[1] / "figures"
@@ -215,7 +215,7 @@ def comparison_chart(path):
 
 
 def roc_panel(model):
-    """The right-hand (length-balanced) ROC panel of results/visualizations/figures/<model>_dev.png, with
+    """The right-hand (length-balanced) ROC panel of results/figures/<model>_dev.png, with
     its tick labels, and its small legend blanked out. The panel is found by its frame: the
     columns and rows where long dark lines run."""
     image = Image.open(OUTPUT / f"{model}_dev.png").convert("RGB")

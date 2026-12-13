@@ -2,7 +2,7 @@
 Generalization: does a model hold up on subreddits it never trained on, and on the persuasion
 test? Shared by all models. generalization_report prints every test set as one table, with the
 pooled summaries, and test_results_from_log reads that table back from a saved log, for the
-charts in results/visualizations/.
+charts in results/figures/ (drawn by results/figure_code/).
 
 Use it in a training script, after the test sets (evaluate returns the numbers it prints):
     test_results = {"Seen": {}, "Unseen": {}, "Persuasion": {}}

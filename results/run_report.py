@@ -2,7 +2,7 @@
 The report every model prints after training, in one place, so changing the report means
 changing this file. dev_report prints the dev results, test_report the test sets and the
 generalization summary. The calculations are in results/metrics/, the charts in
-results/visualizations/ (images saved in its figures/ folder).
+results/figure_code/ (images saved in results/figures/).
 
 Use it in a training script, with the model's name as in save_output:
     from results.run_report import dev_report, test_report, analysis_report
@@ -15,12 +15,12 @@ from results.metrics.accuracy import confusion_report, evaluate
 from results.metrics.generalization import generalization_report
 from results.metrics.length_independence import accuracy_by_length_ratio
 from results.run_log import RESULTS
-from results.visualizations.figure_code.generalization_chart import generalization_chart
-from results.visualizations.figure_code.roc import auc, roc_chart
+from results.figure_code.generalization_chart import generalization_chart
+from results.figure_code.roc import auc, roc_chart
 from results.metrics.context_sensitivity import context_sensitivity
 from results.metrics.interpretability import print_word_effects, word_effects
-from results.visualizations.figure_code.context_chart import context_chart
-from results.visualizations.figure_code.interpretability_chart import word_effects_chart
+from results.figure_code.context_chart import context_chart
+from results.figure_code.interpretability_chart import word_effects_chart
 
 # A pair is predicted "A wins" when P(A wins) >= this. 0.5 is where swapping A and B flips the
 # prediction. The models' own predict() also uses 0.5 to pick the best epoch, so if you change
@@ -28,7 +28,7 @@ from results.visualizations.figure_code.interpretability_chart import word_effec
 THRESHOLD = 0.5
 # Model name (as in save_output) -> the name shown in charts
 DISPLAY_NAMES = {"tfidf_lr": "TF-IDF + LR", "bilstm": "BiLSTM", "roberta": "RoBERTa"}
-CHARTS = RESULTS / "visualizations" / "figures"  # <model>_dev.png and <model>_generalization.png
+CHARTS = RESULTS / "figures"  # <model>_dev.png and <model>_generalization.png
 
 
 def dev_report(model, predict_probability, dev, majority_label, *,
