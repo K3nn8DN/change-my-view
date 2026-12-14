@@ -4,10 +4,20 @@ comment A wins (labels = 1) if score(A) > score(B), so P(A wins) = sigmoid(score
 logistic regression on the difference of two scores, like TF-IDF + LR on TF-IDF(A) - TF-IDF(B).
 Swapping A and B flips the prediction, so the order SHP lists them in cannot matter.
 
-Run:
-    python models/bilstm/train.py           train, then report dev results
-    python models/bilstm/train.py --quick   small subset, to check the code runs
-    python models/bilstm/train.py --test    also report the test sets
+Two single numbers are added to each comment's score: log(1 + words), whose weight is set from a
+length-only logistic regression and then kept fixed (so training can only add what the text says),
+and relevance, how close the comment's words are to the post's in GloVe space, with a learned
+weight. The settings below are the ones chosen on dev.
+
+Run from the repo root (a CUDA GPU makes training ~5 minutes; a CPU works but is slower):
+    python models/bilstm/train.py              train, then report the dev set
+    python models/bilstm/train.py --test       also report every test set (final numbers only)
+    python models/bilstm/train.py --analysis   also report context sensitivity and occlusion
+    python models/bilstm/train.py --quick      500 train and dev pairs and 2 epochs, to check
+                                               the code runs (saves nothing)
+
+The first run downloads GloVe (862 MB) from Hugging Face. Output: results/logs/bilstm.txt and
+results/figures/bilstm_*.png.
 """
 import copy
 from functools import lru_cache
@@ -29,7 +39,7 @@ from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence, pad_se
 REPO = Path(__file__).resolve().parents[2]
 sys.path.append(str(REPO))  # the repo root, so we can import data/
 from data.load_data import (UNK, balance_length, build_vocabulary, encode,
-                            load_training_data, tokenize, words)   
+                            load_training_data, tokenize, words)
 from results.metrics.accuracy import accuracy
 from results.metrics.cost import report_cost
 from results.report import save_output, dev_report, test_report, analysis_report
@@ -39,10 +49,10 @@ EMBEDDING_SIZE = 100     # numbers per word vector (with GloVe: 50, 100, 200 or 
 HIDDEN_SIZE = 128        # numbers per LSTM direction
 LAYERS = 1               # stacked BiLSTM layers
 DROPOUT = 0.3            # share of values zeroed while training
-LEARNING_RATE = 0.0003
-WEIGHT_DECAY = 0.00001   
-BATCH_SIZE = 32          
-EPOCHS = 8               
+LEARNING_RATE = 0.0003  # Adam step size
+WEIGHT_DECAY = 0.00001   # L2 penalty on the weights (Adam's weight_decay)
+BATCH_SIZE = 32          # pairs per training step
+EPOCHS = 8               # passes over the training pairs; the best epoch on dev is kept
 SELECT_ON = "all"        # dev pairs that pick it: "all" or "balanced" (length-balanced only)
 MIN_WORD_COUNT = 2       # rarer words become <UNK>
 MAX_TOKENS = 400         # longer comments are cut (median comment: 110 words)
@@ -61,7 +71,7 @@ POST_TOKENS = 200        # post tokens to read, 0 = none (context experiment: tr
 # True: add one learned weight for how on-topic the comment is (see relevance). Uses GloVe even
 # when PRETRAINED = False.
 USE_RELEVANCE = True
-LENGTH_BALANCED = False  
+LENGTH_BALANCED = False  # True: train only on length-balanced pairs (see balance_length)
 
 SEED = 0
 QUICK_PAIRS = 500        # pairs used by --quick
@@ -69,7 +79,7 @@ QUICK_PAIRS = 500        # pairs used by --quick
 # The packed LSTM runs very slow on Apple's MPS: use a CUDA GPU (e.g. on Colab) if possible
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-GLOVE_REPO = "stanfordnlp/glove"  
+GLOVE_REPO = "stanfordnlp/glove"  # Hugging Face copy of the official GloVe 6B vectors
 RELEVANCE_SIZE = 100              # GloVe size used for relevance
 
 try:  # NLTK's stop word list, downloaded only if missing
@@ -331,39 +341,19 @@ def settings_summary(train, dev, epochs):
     width = max(len(name) for name in settings) + 1  # + 1 for the colon
     for name, value in settings.items():
         print(f"  {name + ':':<{width}}  {value}")
-    
-def roc_chart(dev, probabilities):
-    """Saves the ROC curves of the BiLSTM and the length baseline to CHART_PATH, on all dev pairs
-    and on the length-balanced ones."""
-    labels = dev["labels"].to_numpy()
-    baseline_scores = np.asarray(length_scores(dev))
-    balanced = dev.index.get_indexer(balance_length(dev).index)  # their positions in dev
-    figure, axes = plt.subplots(1, 2, figsize=(12, 6))
-    plot_roc(axes[0], [("BiLSTM", labels, probabilities),
-                       ("Length baseline", labels, baseline_scores)],
-             f"All dev pairs ({len(dev)})")
-    plot_roc(axes[1], [("BiLSTM", labels[balanced], probabilities[balanced]),
-                       ("Length baseline", labels[balanced], baseline_scores[balanced])],
-             f"Length-balanced dev pairs ({len(balanced)}): length cannot help")
-    figure.suptitle("BiLSTM on r/ChangeMyView dev: which comment got more upvotes?")
-    figure.tight_layout()
-    CHART_PATH.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(CHART_PATH, dpi=150, bbox_inches="tight")
-    plt.close(figure)
-    print(f"\nLength-balanced ROC AUC: {auc(labels[balanced], probabilities[balanced]):.3f} "
-          f"(length baseline {auc(labels[balanced], baseline_scores[balanced]):.3f})")
-    print(f"ROC curves saved to {CHART_PATH.relative_to(REPO)}")
 
 
-if __name__ == "__main__":
+def main():
+    """Trains the BiLSTM and prints its report. The flags are described at the top of the file."""
     quick = "--quick" in sys.argv
     if not quick:  # save everything printed from here on to results/logs/bilstm.txt
         save_output("bilstm")
     epochs = 2 if quick else EPOCHS
+    # Data: the filtered r/ChangeMyView train and dev pairs (data/load_data.py)
     train, dev = load_training_data(columns_only=True)
     if LENGTH_BALANCED:
         train = balance_length(train).reset_index(drop=True)
-    if quick:
+    if quick:  # random subsets, the same every run
         train = train.sample(n=QUICK_PAIRS, random_state=SEED).reset_index(drop=True)
         dev = dev.sample(n=QUICK_PAIRS, random_state=SEED).reset_index(drop=True)
 
@@ -386,13 +376,12 @@ if __name__ == "__main__":
             print(f"  length:    {model.network.length_weight.item():.4f}")
         if USE_RELEVANCE:
             print(f"  relevance: {model.network.relevance_weight.item():.4f}")
-      
+
     # Evaluation: dev results, then the test sets with --test. The metrics are shared by all
-    # models, in results/metrics/. 
+    # models, in results/metrics/.
     section("Dev results (r/changemyview)")
     majority_label = int(train["labels"].mean() >= 0.5)  # the more common label in train
     dev_report("bilstm", model.predict_probability, dev, majority_label, quick=quick)
-
 
     # Pick the settings using the dev set only. When they are final, run once with --test to get
     # the numbers to report.
@@ -401,5 +390,8 @@ if __name__ == "__main__":
         test_report("bilstm", model.predict_probability, majority_label, quick=quick)
 
     if "--analysis" in sys.argv:
-        analysis_report("bilstm", model.predict_probability, dev,  quick=quick)
+        analysis_report("bilstm", model.predict_probability, dev, quick=quick)
 
+
+if __name__ == "__main__":
+    main()

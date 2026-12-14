@@ -81,6 +81,7 @@ def cut_footer(post):
     return post.rstrip(" \n_>*")  # the line breaks, line and quote marks in front of the footer
 
 def is_bot_comment(comment):
+    """True if the comment is a moderator or DeltaBot note (see BOT_COMMENTS), not an argument."""
     start = comment[:80].lower().replace("*", "")
     return any(note in start for note in BOT_COMMENTS)
 
