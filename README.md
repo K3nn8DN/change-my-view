@@ -72,6 +72,7 @@ work without retraining. `python results/report.py <model>` shows one model's re
 | `--train`, `--resume-training` | RoBERTa only: train (or resume an interrupted run) and save to `models/roberta/checkpoint/`; without `--train` it loads that model |
 
 Each run saves its output to `results/logs/<model>.txt` and its charts to `results/figures/`.
+
 A log is replaced only when the run finishes, so a crashed run never overwrites earlier results.
 To reproduce the report's context-sensitivity and word-masking results, add `--analysis` to each
 command. Every run is seeded (seed 0): TF-IDF reproduces exactly; the BiLSTM and RoBERTa can
