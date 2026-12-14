@@ -4,7 +4,7 @@ TF-IDF + logistic regression (LR)
 Each comment becomes a TF-IDF vector. A pair becomes one vector, TF-IDF(A) - TF-IDF(B) plus
 their difference in length, and LR predicts labels = 1 if comment A got more upvotes. As
 the features are differences, swapping A and B flips the prediction. The post is not used.
-Both TF-IDF and LR are written by hand with NumPy and SciPy. Compare_with_sklearn checks our LR
+Both TF-IDF and LR are written by hand with NumPy and SciPy. compare_with_sklearn checks our LR
 against scikit-learn's.
 
 Run from the repo root:

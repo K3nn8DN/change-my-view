@@ -61,8 +61,7 @@ python results/figure_code/extra_figures.py     # extra charts (heatmap, length 
 python data/report.py                           # data statistics (loads all 18 subreddits)
 ```
 
-The last four commands only read saved files (`results/logs/`, `results/figures/`), so they
-work without retraining. `python results/report.py <model>` shows one model's results in full.
+results/report.py and the two figure scripts only read saved files (results/logs/, results/figures/), so they work without retraining.
 
 | Flag | What it does |
 | --- | --- |
