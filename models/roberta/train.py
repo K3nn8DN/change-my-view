@@ -17,7 +17,8 @@ batch size, epochs) are the constants below.
 The best epoch on dev is saved to checkpoint/, which --test loads. The full training state is
 saved after every epoch to resume_checkpoint/, so an interrupted run can be continued.
 
-Run:
+Run from the repo root (needs a GPU in practice: about 21 minutes on the CUDA GPU we used; the first run
+downloads roberta-base, about 500 MB):
     python models/roberta/train.py --train --test   train, then report dev and all test sets
     --train: train on the changemyview training pairs, save the best epoch to checkpoint/
     --resume-training: continue an interrupted --train from resume_checkpoint/ (use the same
@@ -26,6 +27,8 @@ Run:
         just trained with --train)
     --analysis: also report context sensitivity and interpretability (occlusion)
     --quick: use only a small random subset of the training and dev pairs, to check the code runs
+
+Output: results/logs/roberta.txt and results/figures/roberta_*.png (not with --quick).
 """
 import copy
 import os
@@ -38,16 +41,16 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
 
-sys.path.append(str(Path(__file__).resolve().parents[2]))  # the repo root, so we can import data/
-from data.load_data import balance_length, load_training_data, words
 from sklearn.linear_model import LogisticRegression
 
+sys.path.append(str(Path(__file__).resolve().parents[2]))  # the repo root, so we can import data/
+from data.load_data import balance_length, load_training_data, words
 from results.metrics.cost import report_cost
 from results.metrics.accuracy import accuracy
 from results.report import save_output, dev_report, test_report, analysis_report
 
 
-# Model settings.
+# Settings, chosen on the dev set
 MODEL_NAME = "roberta-base"
 MAX_LENGTH = 512        # RoBERTa's limit; longer post + comment texts are cut
 BATCH_SIZE = 8          # pairs per step (each pair is two comments for the model)
@@ -63,13 +66,15 @@ LENGTH_BALANCED = False
 USE_LENGTH = True  # add a fixed weight * log(1 + words) to each score
 
 CHECKPOINT_DIR = Path(__file__).resolve().parent / "checkpoint"
-RESUME_PATH = Path(__file__).resolve().parent / "resume_checkpoint" / "training_state.pt"  # saved after every epoch, so --resume-training can continue
+# The full training state, saved after every epoch, so --resume-training can continue
+RESUME_PATH = Path(__file__).resolve().parent / "resume_checkpoint" / "training_state.pt"
 QUICK_PAIRS = 64        # --quick uses this many train pairs and dev pairs
 
 
 # Setup
 
 def get_device():
+    """The fastest device available: a CUDA GPU, Apple's MPS, or the CPU."""
     if torch.cuda.is_available():
         return torch.device("cuda")
     if torch.backends.mps.is_available():
@@ -79,6 +84,7 @@ def get_device():
 DEVICE = get_device()
 
 def set_seed(seed):
+    """Seeds Python, NumPy and PyTorch, so a run starts the same way every time."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -106,8 +112,10 @@ class RoBERTa:
         """source is a Hugging Face model name or a directory written by save()."""
         set_seed(SEED)
         self.tokenizer = AutoTokenizer.from_pretrained(source)
+        # num_labels=1: one output, used as the comment's score (a new layer on top of RoBERTa)
         self.model = AutoModelForSequenceClassification.from_pretrained(source, num_labels=1).to(DEVICE)
-        
+
+        # A model saved by save() also stores its length weight; a fresh one starts at 0
         weight_file = Path(source) / "length_weight.txt"
         self.length_weight = float(weight_file.read_text()) if weight_file.exists() else 0.0
 
@@ -137,8 +145,8 @@ class RoBERTa:
         comments = list(pairs["human_ref_A"]) + list(pairs["human_ref_B"])
         with autocast():
             scores = self.model(**self.encode(posts + posts, comments)).logits.squeeze(-1)
-        
-        scores = scores.float()
+
+        scores = scores.float()  # back to full precision after mixed precision
         if USE_LENGTH:  # Words in the full comment, even if it was cut
             counts = np.concatenate([words(pairs["human_ref_A"]), words(pairs["human_ref_B"])])
             scores = scores + self.length_weight * torch.tensor(np.log1p(counts), dtype=torch.float, device=DEVICE)
@@ -149,10 +157,11 @@ class RoBERTa:
         accuracy (stored in self.best_accuracy) and loads them back into the model. The training
         state is saved to RESUME_PATH after every epoch. If resume is True, the run continues
         from the last saved epoch."""
-        steps_per_epoch = (len(train) + BATCH_SIZE - 1) // BATCH_SIZE
+        steps_per_epoch = (len(train) + BATCH_SIZE - 1) // BATCH_SIZE  # the last batch may be smaller
         total_steps = epochs * steps_per_epoch
         optimizer = torch.optim.AdamW(self.model.parameters(), lr=LEARNING_RATE)
         scheduler = get_linear_schedule_with_warmup(optimizer, int(WARMUP_FRACTION * total_steps), total_steps)
+        # Scales the loss up for float16 training on CUDA, so small gradients do not round to 0
         scaler = torch.amp.GradScaler("cuda", enabled=DEVICE.type == "cuda")
         rng = np.random.default_rng(SEED)
         dev_labels = dev["labels"].to_numpy()
@@ -176,7 +185,7 @@ class RoBERTa:
 
                 optimizer.zero_grad()
                 scaler.scale(loss).backward()
-                scaler.unscale_(optimizer)
+                scaler.unscale_(optimizer)  # so clipping sees the true gradient sizes
                 torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
                 scaler.step(optimizer)
                 scaler.update()
@@ -244,19 +253,21 @@ class RoBERTa:
         return np.concatenate(probabilities)
 
     def predict(self, pairs):
+        """1 if comment A is predicted to win (P(A wins) >= 0.5), else 0."""
         return (self.predict_probability(pairs) >= 0.5).astype(int)
 
     def save(self, directory):
         """Saves the model and the tokenizer, so they can be loaded again with from_pretrained."""
         self.model.save_pretrained(directory)
         self.tokenizer.save_pretrained(directory)
-        
-        # Allow test to load the same length weight used in training
+
+        # So --test without --train loads the same length weight used in training
         (Path(directory) / "length_weight.txt").write_text(str(self.length_weight))
 
 
 
-if __name__ == "__main__":
+def main():
+    """Trains and/or tests RoBERTa and prints its report. The flags are described at the top."""
     quick = "--quick" in sys.argv
     resume = "--resume-training" in sys.argv
     do_train, do_test = "--train" in sys.argv or resume, "--test" in sys.argv  # resuming means training
@@ -267,6 +278,7 @@ if __name__ == "__main__":
     if "--quick" not in sys.argv:  # save everything printed from here on to results/logs/roberta.txt
         save_output("roberta")
 
+    # Data: the filtered r/ChangeMyView train and dev pairs (data/load_data.py)
     train, dev = load_training_data(columns_only=True)
     majority_label = int(train["labels"].mean() >= 0.5)  # taken before balancing, so the baseline matches the other models
     if LENGTH_BALANCED:
@@ -276,6 +288,7 @@ if __name__ == "__main__":
         dev = dev.sample(n=min(QUICK_PAIRS, len(dev)), random_state=SEED)
     print(f"{len(train)} train pairs, {len(dev)} dev pairs, device {DEVICE}")
 
+    # Training, or loading the model a previous --train saved
     if do_train:
         start = time.perf_counter()
         model = RoBERTa()
@@ -283,7 +296,7 @@ if __name__ == "__main__":
             model.fit_length_weight(train)
         model.fit(train, dev, epochs=EPOCHS, resume=resume)
         report_cost(time.perf_counter() - start, sum(weight.numel() for weight in model.model.parameters()))
-        if not quick:  # avoids keeping a a --quick model
+        if not quick:  # a --quick model is not worth keeping
             model.save(CHECKPOINT_DIR)
             print(f"Saved best epoch (dev accuracy {model.best_accuracy:.4f}) to {CHECKPOINT_DIR}")
         RESUME_PATH.unlink(missing_ok=True)  # the run is finished, so there is nothing to resume
@@ -293,8 +306,8 @@ if __name__ == "__main__":
         model = RoBERTa(CHECKPOINT_DIR)
         print(f"Loaded saved model from {CHECKPOINT_DIR}")
 
+    # Evaluation on dev, shared with the other models (results/report.py)
     dev_report("roberta", model.predict_probability, dev, majority_label, quick="--quick" in sys.argv)
-
 
     # The test sets are for the final numbers only: run with --test once the settings are chosen
     if do_test:
@@ -302,3 +315,7 @@ if __name__ == "__main__":
 
     if "--analysis" in sys.argv:
         analysis_report("roberta", model.predict_probability, dev, sample=100, quick=quick)
+
+
+if __name__ == "__main__":
+    main()
