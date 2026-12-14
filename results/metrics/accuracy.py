@@ -16,6 +16,7 @@ from data.load_data import (LENGTH_RATIO_BINS, LENGTH_RATIO_LABELS, balance_leng
 # Accuracy
 
 def accuracy(predictions, labels):
+    """The share of pairs where the prediction equals the label."""
     return float(np.mean(np.asarray(predictions) == np.asarray(labels)))
 
 def margin(accuracy_value, pair_count):
@@ -86,6 +87,8 @@ def length_scores(pairs):
 # Precision, recall and F1, with "A won" as the positive class
 
 def precision_recall_f1(predictions, labels):
+    """(precision, recall, F1) with "A won" (1) as the positive class. A max(..., 1) in each
+    denominator gives 0 instead of dividing by zero when there are no positives."""
     predictions, labels = np.asarray(predictions), np.asarray(labels)
     true_positive = np.sum((predictions == 1) & (labels == 1))
     precision = true_positive / max(np.sum(predictions == 1), 1)
@@ -93,6 +96,7 @@ def precision_recall_f1(predictions, labels):
     return float(precision), float(recall), float(2 * precision * recall / max(precision + recall, 1e-12))
 
 def f1(predictions, labels):
+    """F1 with "A won" as the positive class."""
     return precision_recall_f1(predictions, labels)[2]
 
 def confusion_report(name, labels, predictions):

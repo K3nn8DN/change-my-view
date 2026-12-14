@@ -5,11 +5,11 @@ and RoBERTa a word list like top_words. Words are replaced by MASK, not deleted.
 """
 import re
 
+import nltk
+from nltk.corpus import stopwords
 import numpy as np
 import pandas as pd
-from nltk.corpus import stopwords
 
-import nltk
 from data.load_data import tokenize
 
 try:  # NLTK's stop word list, downloaded only if missing, like in the training scripts
