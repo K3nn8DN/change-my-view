@@ -1,8 +1,19 @@
 """
+TF-IDF + logistic regression (LR)
+
 Each comment becomes a TF-IDF vector. A pair becomes one vector, TF-IDF(A) - TF-IDF(B) plus
-their difference in length, and logistic regression (LR) predicts labels = 1 if comment A got
-more upvotes. The post is not used.
-Both TF-IDF and LR are written by hand with NumPy and SciPy.
+their difference in length, and LR predicts labels = 1 if comment A got more upvotes. As
+the features are differences, swapping A and B flips the prediction. The post is not used.
+Both TF-IDF and LR are written by hand with NumPy and SciPy. Compare_with_sklearn checks our LR
+against scikit-learn's.
+
+Run from the repo root:
+    python models/tfidf_lr/train.py              train, then report the dev set
+    python models/tfidf_lr/train.py --test       also report every test set (final numbers only)
+    python models/tfidf_lr/train.py --analysis   also report context sensitivity and occlusion
+    python models/tfidf_lr/train.py --quick      500 train and dev pairs, to check the code runs
+
+Output: results/logs/tfidf_lr.txt and results/figures/tfidf_lr_*.png (not with --quick).
 """
 from collections import Counter
 import random
@@ -19,7 +30,7 @@ from data.load_data import load_training_data, tokenize, words
 from results.metrics.cost import report_cost
 from results.report import save_output, dev_report, test_report, analysis_report
 
-QUICK_PAIRS = 500  # pairs used by --quick  
+QUICK_PAIRS = 500  # train and dev pairs used by --quick
 
 
 # TF-IDF
@@ -44,7 +55,7 @@ class Tfidf:
         # A word must be in at least this many training comments to be a feature
         self.min_doc_frequency = min_doc_frequency
         # Add _NEG to the words after a negation ("don't think" -> "don't think_NEG"), because
-        # TF-IDF cannot see word order. 
+        # TF-IDF cannot see word order.
         self.mark_negation = mark_negation
 
     def tokens(self, text):
@@ -63,25 +74,27 @@ class Tfidf:
 
     def fit(self, texts):
         """Chooses the vocabulary and computes the IDF values. Use the training comments only."""
-        texts = list(set(texts)) # each comment once
-        doc_frequency = Counter() # word -> # of comments that contain it
+        texts = list(set(texts))  # each comment once (the same comment is in several pairs)
+        doc_frequency = Counter()  # word -> number of comments that contain it
         for text in texts:
-            doc_frequency.update(set(self.tokens(text)))
-        
-        # Number of unique training comments containing each word
+            doc_frequency.update(set(self.tokens(text)))  # set: count a comment once per word
+
+        # Kept so top_words can skip rare words
         self.document_frequency = doc_frequency
-        
+
+        # Sorted, so the columns are in the same order every run
         kept = sorted(word for word, count in doc_frequency.items() if count >= self.min_doc_frequency)
-        self.vocabulary = {word: index for index, word in enumerate(kept)} # word -> column number
+        self.vocabulary = {word: index for index, word in enumerate(kept)}  # word -> column number
+        # IDF = log(N / document frequency): rare words weigh more than common ones
         self.idf = np.array([np.log(len(texts) / doc_frequency[word]) for word in kept])
 
     def transform(self, texts):
         """One row per text, one column per vocabulary word. Words outside of the vocabulary are ignored."""
         rows, columns, values = [], [], []  # where each non-zero value goes in the matrix
         for row, text in enumerate(texts):
-            weights = {} # column number -> TF-IDF value, for this text
+            weights = {}  # column number -> TF-IDF value, for this text
             for word, count in Counter(self.tokens(text)).items():
-                if word in self.vocabulary: # words outside the vocabulary are ignored
+                if word in self.vocabulary:  # words outside the vocabulary are ignored
                     column = self.vocabulary[word]
                     weights[column] = count * self.idf[column]
             # Scale the vector to length 1, so a long comment does not get bigger values
@@ -94,8 +107,10 @@ class Tfidf:
                     columns.append(column)
                     values.append(value / length)
 
+        # A sparse matrix: most words are not in most comments, so only non-zero values are stored
         return sparse.csr_matrix((values, (rows, columns)), shape=(len(texts), len(self.vocabulary)))
-        
+
+
 def pair_features(tfidf, pairs):
     """TF-IDF(A) - TF-IDF(B), plus a last column for length: log(1 + words in A) - log(1 + words
     in B). A positive value means comment A uses the word more, or is longer. With length as its
@@ -121,7 +136,7 @@ class LogisticRegression:
         self.learning_rate = learning_rate    # how far the weights move after each training pair
         self.epochs = epochs                  # passes over the training pairs
         self.regularization = regularization  # L2 strength: larger keeps the weights smaller
-        self.seed = seed                      
+        self.seed = seed                      # fixes the order the pairs are shown in
 
     def fit(self, features, labels):
         """Learns self.weights and self.bias with stochastic gradient descent and L2 regularization."""
@@ -129,10 +144,11 @@ class LogisticRegression:
         labels = np.asarray(labels)
         self.weights = np.zeros(features.shape[1])
         self.bias = 0.0
-        order = list(range(features.shape[0]))
+        order = list(range(features.shape[0]))  # the training pairs, shuffled every epoch
         for _ in range(self.epochs):
             rng.shuffle(order)
-            for row in order:
+            for row in order:  # one update per training pair
+                # The non-zero values of this row of the sparse matrix (CSR format)
                 start, end = features.indptr[row], features.indptr[row + 1]
                 words = features.indices[start:end]   # the words in this pair
                 values = features.data[start:end]     # their feature values
@@ -149,6 +165,7 @@ class LogisticRegression:
         return sigmoid(features @ self.weights + self.bias)
 
     def predict(self, features):
+        """1 if comment A is predicted to win (P(A wins) >= 0.5), else 0."""
         return (self.predict_probability(features) >= 0.5).astype(int)
 
 
@@ -157,16 +174,16 @@ class LogisticRegression:
 
 def top_words(model, tfidf, count=15, min_frequency=20):
     """The words with the largest weights: what the model thinks helps or hurts a comment."""
-    # Get vocabulary words in the same order as the columns of the TF-IDF feature matrix
+    # Vocabulary words in the same order as the columns of the TF-IDF feature matrix
     words = np.array(list(tfidf.vocabulary.keys()))
-    
-    # Calculate frequency of each word across training comments
+
+    # How many training comments each word is in
     word_frequencies = np.array([tfidf.document_frequency[word] for word in words])
-    
-    # Only compare words appearing in at least min_frequency unique comments
+
+    # Only words in at least min_frequency comments, so a rare word cannot top the list by chance
     eligible_words = np.flatnonzero(word_frequencies >= min_frequency)
-    
-    # Sort the eligible words from smallest learned weight to the largest
+
+    # The eligible words from the smallest learned weight to the largest
     order = eligible_words[np.argsort(model.weights[eligible_words])]
 
     # The features are A - B, so a weight is about any comment, in either position.
@@ -194,29 +211,33 @@ def compare_with_sklearn(model, train_features, train_labels, dev_features):
         tol=None,
         random_state=model.seed,
     )
-    
-    # Train the model using the same features and training labels
+
+    # Train it on the same features and labels as ours
     sklearn_model.fit(train_features, np.asarray(train_labels))
 
-    # Get both models' predictions for the same development examples
+    # Both models' predictions on the same dev pairs
     our_predictions = model.predict(dev_features)
     sklearn_predictions = sklearn_model.predict(dev_features)
 
-    # Calculate the fraction of dev examples where the models predict the same label
+    # The share of dev pairs where the two models predict the same label
     match_rate = np.mean(our_predictions == sklearn_predictions)
     print(f"\nScikit-learn prediction agreement: {match_rate:.4f} ({match_rate:.1%})")
 
 
-if __name__ == "__main__":
-    quick = "--quick" in sys.argv                                                   
-    if not quick:  # save everything printed from here on to results/logs/tfidf_lr.txt  
+def main():
+    """Trains TF-IDF + LR and prints its report. The flags are described at the top of the file."""
+    quick = "--quick" in sys.argv
+    if not quick:  # save everything printed from here on to results/logs/tfidf_lr.txt
         save_output("tfidf_lr")
+
+    # Data: the filtered r/ChangeMyView train and dev pairs (data/load_data.py)
     train, dev = load_training_data(columns_only=True)
-    if quick:  # random subsets, the same every run                                 
-        train = train.sample(n=QUICK_PAIRS, random_state=0).reset_index(drop=True)  
+    if quick:  # random subsets, the same every run
+        train = train.sample(n=QUICK_PAIRS, random_state=0).reset_index(drop=True)
         dev = dev.sample(n=QUICK_PAIRS, random_state=0).reset_index(drop=True)
     print(f"{len(train)} train pairs, {len(dev)} dev pairs")
 
+    # Training: the vocabulary and IDF come from the training comments only
     start = time.perf_counter()
     tfidf = Tfidf()
     tfidf.fit(list(train["human_ref_A"]) + list(train["human_ref_B"]))
@@ -226,8 +247,10 @@ if __name__ == "__main__":
     report_cost(time.perf_counter() - start, len(model.weights) + 1)  # the weights and the bias
 
     def predict_probability(pairs):
+        """P(A wins) for any pairs, the form the shared report functions expect."""
         return model.predict_probability(pair_features(tfidf, pairs))
-    
+
+    # Evaluation on dev, shared with the other models (results/report.py)
     majority_label = int(train["labels"].mean() >= 0.5)  # the label more common in train
     dev_features = pair_features(tfidf, dev)
     dev_report("tfidf_lr", predict_probability, dev, majority_label, quick=quick)
@@ -241,3 +264,7 @@ if __name__ == "__main__":
 
     if "--analysis" in sys.argv:
         analysis_report("tfidf_lr", predict_probability, dev, quick=quick)
+
+
+if __name__ == "__main__":
+    main()
