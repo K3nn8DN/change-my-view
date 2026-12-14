@@ -40,6 +40,13 @@ from results.metrics.generalization import generalization_report
 # Model settings.
 MODEL_NAME = "roberta-base"
 MAX_LENGTH = 512        # RoBERTa's limit; longer post + comment texts are cut
+# Most posts + comments are longer than 512 tokens (see data/dataset_stats.md), so the post is cut
+# to its first MAX_POST_TOKENS tokens (the title and the start of the body), and the comment gets
+# the rest. 0 = no cap: the post can take up to half the room, as with longest_first before.
+MAX_POST_TOKENS = 128
+# When a comment is still too long, keep its last COMMENT_TAIL_TOKENS tokens (its conclusion) as
+# well as its start, instead of only its start. 0 = keep only the start.
+COMMENT_TAIL_TOKENS = 64
 BATCH_SIZE = 8          # pairs per step (each pair is two comments for the model)
 LEARNING_RATE = 2e-5    # small, because we only nudge the pretrained weights
 EPOCHS = 2
@@ -99,6 +106,7 @@ class RoBERTa:
         set_seed(SEED)
         self.tokenizer = AutoTokenizer.from_pretrained(source)
         self.model = AutoModelForSequenceClassification.from_pretrained(source, num_labels=1).to(DEVICE)
+        self.token_ids = {}  # text -> its token ids, so each text is tokenized once
         
         weight_file = Path(source) / "length_weight.txt"
         self.length_weight = float(weight_file.read_text()) if weight_file.exists() else 0.0
@@ -111,13 +119,37 @@ class RoBERTa:
         self.length_weight = float(regression.coef_[0, 0])
         print(f"Length weight: {self.length_weight:.4f}")
 
+    def tokens(self, text):
+        """The text's token ids, without the special tokens."""
+        if text not in self.token_ids:
+            self.token_ids[text] = self.tokenizer(text, add_special_tokens=False, verbose=False)["input_ids"]
+        return self.token_ids[text]
+
+    def shorten(self, text, max_tokens, tail_tokens=0):
+        """The text cut to at most max_tokens tokens: its start, plus its last tail_tokens
+        tokens if it is cut."""
+        ids = self.tokens(text)
+        if len(ids) <= max_tokens:
+            return text
+        tail = min(tail_tokens, max_tokens // 2)
+        ids = ids[:max_tokens - tail] + (ids[len(ids) - tail:] if tail else [])
+        return self.tokenizer.decode(ids, clean_up_tokenization_spaces=False)
+
     def encode(self, posts, comments):
         """Turns (post, comment) text pairs into model inputs. The post is the context. If USE_POST
-        is False the comment is encoded alone."""
+        is False the comment is encoded alone. Texts are cut first (see MAX_POST_TOKENS and
+        COMMENT_TAIL_TOKENS); the truncation below then only catches a token or two of rounding."""
+        room = MAX_LENGTH - self.tokenizer.num_special_tokens_to_add(pair=USE_POST)  # tokens left for the texts
         if USE_POST:
+            if MAX_POST_TOKENS:
+                posts = [self.shorten(post, MAX_POST_TOKENS) for post in posts]
+            # The comment gets the room the post leaves, and at least half of it
+            comments = [self.shorten(comment, room - min(len(self.tokens(post)), room // 2), COMMENT_TAIL_TOKENS)
+                        for post, comment in zip(posts, comments)]
             batch = self.tokenizer(list(posts), list(comments), truncation="longest_first",
                                    max_length=MAX_LENGTH, padding=True, return_tensors="pt")
         else:
+            comments = [self.shorten(comment, room, COMMENT_TAIL_TOKENS) for comment in comments]
             batch = self.tokenizer(list(comments), truncation=True, max_length=MAX_LENGTH,
                                    padding=True, return_tensors="pt")
         return batch.to(DEVICE)
@@ -241,6 +273,7 @@ class RoBERTa:
     def save(self, directory):
         """Saves the model and the tokenizer, so they can be loaded again with from_pretrained."""
         self.model.save_pretrained(directory)
+        self.tokenizer.save_pretrained(directory)  # __init__ loads the tokenizer from here too
         
         # Allow test to load the same length weight used in training
         (Path(directory) / "length_weight.txt").write_text(str(self.length_weight))

@@ -1,0 +1,5 @@
+22323 pairs, 3167 posts, 5 folds by post
+Length baseline, overall: 0.7133
+
+final model, gate none            overall 0.6980  balanced 0.5429 ± 0.0093
++ length-balanced, gate none      overall 0.6023  balanced 0.5536 ± 0.0135  vs first: overall -0.0956, balanced +0.0106 (better in 4/5)

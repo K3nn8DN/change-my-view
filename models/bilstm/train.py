@@ -57,6 +57,9 @@ MAX_TOKENS = 400         # longer comments are cut (median comment: 110 words)
 POOLING = "last"
 PRETRAINED = True         # True: start word vectors from GloVe, False: learn them from scratch
 FREEZE_EMBEDDINGS = True  # True: keep GloVe vectors fixed (fewer weights, less overfitting)
+# True (with FREEZE_EMBEDDINGS): still train the vectors of words GloVe lacks, such as <url>,
+# <num> and <UNK>, which otherwise stay random. <url> and <num> are among TF-IDF's strongest words.
+TRAIN_UNKNOWN_WORDS = True
 
 # Experiments: what the model gets to use
 # True: add one learned weight for log(1 + words), like the length feature in TF-IDF + LR
@@ -163,6 +166,7 @@ class BiLSTM:
         self.word_ids = {}  # text -> word ids, so each text is tokenized once
         self.topic_vectors = {}  # text -> its topic vector, computed once
         self.network = Scorer(len(self.vocabulary)).to(DEVICE)
+        self.frozen_rows = None  # with TRAIN_UNKNOWN_WORDS: True for the rows that keep their GloVe vector
         if PRETRAINED:
             self.use_glove()
 
@@ -181,6 +185,14 @@ class BiLSTM:
         with torch.no_grad():
             weights.copy_(torch.from_numpy(matrix.astype(np.float32)))
         weights.requires_grad = not FREEZE_EMBEDDINGS  # frozen vectors are not updated in training
+        if FREEZE_EMBEDDINGS and TRAIN_UNKNOWN_WORDS:
+            # Train the whole table, but zero the gradient of the GloVe rows so only the others
+            # change. <PAD> gets no gradient anyway (padding_idx).
+            frozen = np.zeros((len(self.vocabulary), 1), dtype=bool)
+            frozen[[self.vocabulary[word] for word in vectors]] = True
+            self.frozen_rows = torch.from_numpy(frozen).to(DEVICE)
+            weights.requires_grad = True
+            weights.register_hook(lambda gradient: gradient.masked_fill(self.frozen_rows, 0))
         print(f"GloVe vectors: {len(vectors):,} of these words "
               f"({len(vectors) / len(self.vocabulary):.0%})")
 
@@ -243,7 +255,14 @@ class BiLSTM:
                 start_weights += f", relevance weight {self.network.relevance_weight.item():.4f}"
             print(f"Before training: dev accuracy {accuracy(self.predict(dev), dev_labels):.4f} "
                   f"({start_weights})")
-        optimizer = torch.optim.Adam(self.network.parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
+        # The word vectors get no weight decay when only some rows train: Adam would otherwise
+        # shrink the frozen GloVe rows too
+        embedding = self.network.embedding.weight
+        others = [weight for weight in self.network.parameters() if weight is not embedding]
+        embedding_decay = 0.0 if self.frozen_rows is not None else WEIGHT_DECAY
+        optimizer = torch.optim.Adam([{"params": others},
+                                      {"params": [embedding], "weight_decay": embedding_decay}],
+                                     lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
         loss_function = nn.BCEWithLogitsLoss()
         rng = np.random.default_rng(SEED)
         balanced = dev.index.get_indexer(balance_length(dev).index)  # their positions in dev
@@ -318,6 +337,8 @@ def settings_summary(train, dev, epochs):
     """The settings of this run, one per line, so each result can be traced to its settings."""
     if PRETRAINED:
         word_vectors = f"GloVe {EMBEDDING_SIZE}d, {'frozen' if FREEZE_EMBEDDINGS else 'trained'}"
+        if FREEZE_EMBEDDINGS and TRAIN_UNKNOWN_WORDS:
+            word_vectors += " (words GloVe lacks are trained)"
     else:
         word_vectors = "learned from scratch"
     length = "off"
@@ -386,6 +407,8 @@ if __name__ == "__main__":
     report_cost(time.perf_counter() - start, sum(weight.numel() for weight in model.network.parameters()))
     if PRETRAINED and FREEZE_EMBEDDINGS:
         trainable = sum(weight.numel() for weight in model.network.parameters() if weight.requires_grad)
+        if model.frozen_rows is not None:  # the table trains, but its GloVe rows do not change
+            trainable -= int(model.frozen_rows.sum()) * EMBEDDING_SIZE
         print(f"Trained parameters: {trainable:,} (the rest are the frozen GloVe vectors)")
     if USE_LENGTH or USE_RELEVANCE:
         # The BiLSTM can also pick up length from the text itself, beyond the length weight

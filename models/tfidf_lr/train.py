@@ -1,7 +1,7 @@
 """
 Each comment becomes a TF-IDF vector. A pair becomes one vector, TF-IDF(A) - TF-IDF(B) plus
-their difference in length, and logistic regression (LR) predicts labels = 1 if comment A got
-more upvotes. The post is not used.
+their difference in length and in relevance to the post, and logistic regression (LR) predicts
+labels = 1 if comment A got more upvotes. The post is used only for relevance.
 Both TF-IDF and LR are written by hand with NumPy and SciPy.
 """
 from collections import Counter
@@ -12,6 +12,7 @@ from pathlib import Path
 import nltk
 from nltk.corpus import stopwords
 import numpy as np
+import pandas as pd
 from scipy import sparse
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))  # the repo root, so we can import data/
@@ -36,17 +37,27 @@ STOP_WORDS = set(stopwords.words("english"))
 # and "#", and carry no content. Only these are kept: "?" and "!", and ">" (quoting another
 # comment), because asking questions and quoting are signals in the word list.
 KEPT_PUNCTUATION = set("?!>")
+# True: add a column for how on-topic each comment is, the cosine similarity of its TF-IDF vector
+# with the post's (see pair_features). The BiLSTM's relevance feature, for TF-IDF.
+USE_RELEVANCE = True
 
 class Tfidf:
     """TF-IDF: (count of the word in the comment) * log(N / comments containing the word)."""
 
-    def __init__(self, min_doc_frequency=2, mark_negation=True):
-        """The defaults are the settings chosen on the dev set."""
+    def __init__(self, min_doc_frequency=2, mark_negation=True, sublinear_tf=False,
+                 remove_stop_words=True):
+        """The defaults are the settings chosen on the dev set. sublinear_tf and
+        remove_stop_words are new: try sublinear_tf=True and remove_stop_words=False on dev."""
         # A word must be in at least this many training comments to be a feature
         self.min_doc_frequency = min_doc_frequency
         # Add _NEG to the words after a negation ("don't think" -> "don't think_NEG"), because
         # TF-IDF cannot see word order. 
         self.mark_negation = mark_negation
+        # 1 + log(count) instead of count, so a word repeated many times does not dominate
+        self.sublinear_tf = sublinear_tf
+        # Stop words make the word list easier to read, but function words ("i", "you", "because",
+        # "but") are style signals that can help predict the winner
+        self.remove_stop_words = remove_stop_words
 
     def tokens(self, text):
         """Return the tokens without stop words or meaningless punctuation, plus adjacent bigrams
@@ -56,7 +67,7 @@ class Tfidf:
         for token in tokenize(text, mark_negation=self.mark_negation):
             word = token.removesuffix("_NEG")  # "think_NEG" is dropped if "think" would be
             punctuation = not any(character.isalnum() for character in word)
-            if word in STOP_WORDS or (punctuation and not set(word) <= KEPT_PUNCTUATION):
+            if (self.remove_stop_words and word in STOP_WORDS) or (punctuation and not set(word) <= KEPT_PUNCTUATION):
                 continue
             tokens.append(token)
         bigrams = [f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)]
@@ -84,7 +95,8 @@ class Tfidf:
             for word, count in Counter(self.tokens(text)).items():
                 if word in self.vocabulary: # words outside the vocabulary are ignored
                     column = self.vocabulary[word]
-                    weights[column] = count * self.idf[column]
+                    term_frequency = 1 + np.log(count) if self.sublinear_tf else count
+                    weights[column] = term_frequency * self.idf[column]
             # Scale the vector to length 1, so a long comment does not get bigger values
             length = np.sqrt(sum(value ** 2 for value in weights.values()))
 
@@ -98,13 +110,24 @@ class Tfidf:
         return sparse.csr_matrix((values, (rows, columns)), shape=(len(texts), len(self.vocabulary)))
         
 def pair_features(tfidf, pairs):
-    """TF-IDF(A) - TF-IDF(B), plus a last column for length: log(1 + words in A) - log(1 + words
+    """TF-IDF(A) - TF-IDF(B), plus a column for length: log(1 + words in A) - log(1 + words
     in B). A positive value means comment A uses the word more, or is longer. With length as its
-    own feature, the word weights do not have to stand in for it."""
+    own feature, the word weights do not have to stand in for it.
+    With USE_RELEVANCE, a last column for relevance(A) - relevance(B), where relevance is the
+    cosine similarity of the comment's TF-IDF vector with the post's (the vectors have length 1,
+    so it is their dot product)."""
     texts_a, texts_b = pairs["human_ref_A"], pairs["human_ref_B"]
-    word_features = tfidf.transform(list(texts_a)) - tfidf.transform(list(texts_b))
+    vectors_a, vectors_b = tfidf.transform(list(texts_a)), tfidf.transform(list(texts_b))
+    word_features = vectors_a - vectors_b
     length = np.log1p(words(texts_a).to_numpy()) - np.log1p(words(texts_b).to_numpy())
-    return sparse.hstack([word_features, sparse.csr_matrix(length[:, None])], format="csr")
+    columns = [word_features, sparse.csr_matrix(length[:, None])]
+    if USE_RELEVANCE:
+        posts = pairs["history"].unique()  # a post is in many pairs: transform each once
+        post_vectors = tfidf.transform(list(posts))[pd.Index(posts).get_indexer(pairs["history"])]
+        relevance = (np.asarray(vectors_a.multiply(post_vectors).sum(axis=1)).ravel()
+                     - np.asarray(vectors_b.multiply(post_vectors).sum(axis=1)).ravel())
+        columns.append(sparse.csr_matrix(relevance[:, None]))
+    return sparse.hstack(columns, format="csr")
 
 
 # LR
@@ -220,6 +243,11 @@ if __name__ == "__main__":
     model = LogisticRegression()
     model.fit(train_features, train["labels"])
     report_cost(time.perf_counter() - start, len(model.weights) + 1)  # the weights and the bias
+    # The columns after the vocabulary: length, then relevance (positive: the longer / more
+    # on-topic comment is predicted to win)
+    extra = model.weights[len(tfidf.vocabulary):]
+    print(f"Learned weights: length {extra[0]:.4f}"
+          + (f", relevance {extra[1]:.4f}" if USE_RELEVANCE else ""))
 
     def predict(pairs):
         return model.predict(pair_features(tfidf, pairs))

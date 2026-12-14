@@ -8,7 +8,8 @@ import pandas as pd
 from tokenizers import Tokenizer
 
 from load_data import (DEV_SHARE, LENGTH_RATIO_BINS, LENGTH_RATIO_LABELS, MAIN_SUBREDDIT,
-                       MAX_PAIRS_PER_POST, MIN_SCORE_RATIO, UNSEEN_SUBREDDITS, balance_length,
+                       MAX_PAIRS_PER_POST, MIN_SCORE_RATIO, TRAIN_MAX_PAIRS_PER_POST,
+                       UNSEEN_SUBREDDITS, balance_length,
                        clean_pairs, filter_pairs, length_ratio, load_subreddit, load_test_sets,
                        load_winning_args, longer_won, pick_longer, words)
 
@@ -90,12 +91,14 @@ REPORT_INTRO = (
     "labels = 1 if comment A got more upvotes, 0 if comment B did.\n\n"
     f"SHP's dev split has few posts, so {DEV_SHARE:.0%} of the train posts move to dev, with all "
     "their pairs: no post is in two splits. The test split is SHP's own.\n\n"
-    "Cleaning cuts the moderator footer off each post and drops pairs with a moderator bot "
-    "comment. A pair's score ratio is the winner's upvotes divided by the loser's: 1 means a "
+    "Cleaning decodes HTML codes such as &amp;, cuts the moderator footer off each post and the "
+    "edits that react to votes (\"Edit: thanks for the gold!\") off each comment, and drops pairs "
+    "with a moderator bot comment or a deleted comment. A pair's score ratio is the winner's upvotes divided by the loser's: 1 means a "
     "tie, and 10 means the winner got 10 times as many. When the ratio is close to 1, which "
     "comment won is close to chance, so the label is noisy. "
     f"Filter 1 keeps pairs with a score ratio of at least {MIN_SCORE_RATIO:g}. Filter 2 "
-    f"keeps at most {MAX_PAIRS_PER_POST} random pairs per post. Everything below is after cleaning "
+    f"keeps at most {TRAIN_MAX_PAIRS_PER_POST} random pairs per post in train and "
+    f"{MAX_PAIRS_PER_POST} in dev and test. Everything below is after cleaning "
     "and both filters unless it says raw.\n\n"
     "Section 9 adds a persuasion test set, where the label is whether a reply changed the "
     "poster's view instead of which one got more upvotes.\n")
@@ -104,11 +107,12 @@ def data_report():
     """The data report in Markdown, computed from the current filters."""
     splits = load_subreddit(MAIN_SUBREDDIT)  # load once, then filter the same copy
     raw = {"Train": splits["train"], "Dev": splits["validation"], "Test": splits["test"]}
-    filtered = {name: filter_pairs(pairs) for name, pairs in raw.items()}
+    caps = {"Train": TRAIN_MAX_PAIRS_PER_POST, "Dev": MAX_PAIRS_PER_POST, "Test": MAX_PAIRS_PER_POST}
+    filtered = {name: filter_pairs(pairs, caps[name]) for name, pairs in raw.items()}
     train = filtered["Train"]
     sections = {}
 
-    # From the cleaned pairs, because filter 2 keeps a random 5 of the post's pairs
+    # From the cleaned pairs, because filter 2 keeps a random few of the post's pairs
     cleaned = clean_pairs(raw["Train"])
     example = cleaned[(cleaned["c_root_id_A"] == EXAMPLE_PAIR[0])
                       & (cleaned["c_root_id_B"] == EXAMPLE_PAIR[1])].iloc[0]
@@ -120,9 +124,10 @@ def data_report():
             for name, pairs in raw.items()]
     sections["2. How many pairs do we have, and how many do the filters remove?"] = (
         "Each column applies one more step to the one before it. Cleaning drops pairs where a "
-        "comment is a moderator bot note.\n\n" + markdown_table(
+        "comment is a moderator bot note or was deleted.\n\n" + markdown_table(
             ["Split", "Raw pairs", "After cleaning", f"+ score ratio >= {MIN_SCORE_RATIO:g}",
-             f"+ at most {MAX_PAIRS_PER_POST} per post", "Posts", "A wins"], rows))
+             f"+ at most {TRAIN_MAX_PAIRS_PER_POST} (train) / {MAX_PAIRS_PER_POST} per post",
+             "Posts", "A wins"], rows))
 
     # The same post or comment is in many pairs, so each text is counted once
     comments = words(pd.concat([train["human_ref_A"], train["human_ref_B"]]).drop_duplicates())

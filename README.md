@@ -12,9 +12,12 @@ Team: Alison Ye, Kae Strange, Patrick Zhang, Hang Hang
 
 [Stanford Human Preferences (SHP)](https://huggingface.co/datasets/stanfordnlp/SHP), downloaded
 automatically by the code (nothing to download by hand). We train on r/ChangeMyView only; the
-other 17 subreddits are unseen-topic test sets. `data/load_data.py` cleans and filters the pairs:
-a score ratio of at least 2, and at most 5 pairs per post. SHP's dev split is small, so 10% of the
-train posts move to dev.
+other 17 subreddits are unseen-topic test sets. `data/load_data.py` cleans and filters the pairs.
+Cleaning decodes HTML codes (`&amp;`), cuts the moderator footer off posts and the edits that react
+to votes ("Edit: thanks for the gold!", written after the comment won) off comments, and drops
+moderator bot notes and deleted comments. The filters keep a score ratio of at least 2, and at most
+10 pairs per post in train and 5 in dev and test. SHP's dev split is small, so 10% of the train
+posts move to dev.
 
 Upvotes are not persuasion, so we also test on
 [Winning Arguments](https://convokit.cornell.edu/documentation/winning.html) (Tan et al., 2016):

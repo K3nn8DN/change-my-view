@@ -34,10 +34,11 @@ post + comment B --> RoBERTa --> score(B) -+
 
 Each (post, comment) pair is encoded as one sequence using the `AutoTokenizer` from roBERTa.
 
-RoBERTa reads at most 512 tokens. When the post and comment together are longer than that, the
-tokens are cut from whichever of the two is longer (`truncation="longest_first"`), so a long post
-doesn't crowd out the comment. Setting `USE_POST = False` encodes the comment alone, for the
-context-sensitivity experiment.
+RoBERTa reads at most 512 tokens, and most post + comment inputs are longer than that. The post is
+cut to its first `MAX_POST_TOKENS` (128) tokens, the title and the start of the body, so a long
+post doesn't crowd out the comment, and the comment gets the rest. A comment that is still too
+long keeps its start and its last `COMMENT_TAIL_TOKENS` (64) tokens, where the conclusion usually
+is. Setting `USE_POST = False` encodes the comment alone, for the context-sensitivity experiment.
 
 ## Training setup
 

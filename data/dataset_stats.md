@@ -8,7 +8,7 @@ Each pair is a post (history), two comments on it (human_ref_A, human_ref_B), an
 
 SHP's dev split has few posts, so 10% of the train posts move to dev, with all their pairs: no post is in two splits. The test split is SHP's own.
 
-Cleaning cuts the moderator footer off each post and drops pairs with a moderator bot comment. A pair's score ratio is the winner's upvotes divided by the loser's: 1 means a tie, and 10 means the winner got 10 times as many. When the ratio is close to 1, which comment won is close to chance, so the label is noisy. Filter 1 keeps pairs with a score ratio of at least 2. Filter 2 keeps at most 5 random pairs per post. Everything below is after cleaning and both filters unless it says raw.
+Cleaning decodes HTML codes such as &amp;, cuts the moderator footer off each post and the edits that react to votes ("Edit: thanks for the gold!") off each comment, and drops pairs with a moderator bot comment or a deleted comment. A pair's score ratio is the winner's upvotes divided by the loser's: 1 means a tie, and 10 means the winner got 10 times as many. When the ratio is close to 1, which comment won is close to chance, so the label is noisy. Filter 1 keeps pairs with a score ratio of at least 2. Filter 2 keeps at most 10 random pairs per post in train and 5 in dev and test. Everything below is after cleaning and both filters unless it says raw.
 
 Section 9 adds a persuasion test set, where the label is whether a reply changed the poster's view instead of which one got more upvotes.
 
@@ -22,7 +22,7 @@ Each pair is one post and two top-level comments on it. Read them and guess whic
 
 **Comment A** (`human_ref_A`, 84 words, posted December 31, 2022)
 
-> The most important thing we can do to reduce carbon footprint is advocate for nuclear power development. This specifically means the authorization, construction, and operation of nuclear power plants.  Asking the world to reduce consumption is not going to work. Petroleum products feed the world, and our best bet is to use nuclear power to create synthetic fuels. Yes they are energy inefficient, but that’s why the nuclear power is so important. We need to make electricity about 100x cheaper than it is now.
+> The most important thing we can do to reduce carbon footprint is advocate for nuclear power development. This specifically means the authorization, construction, and operation of nuclear power plants. Asking the world to reduce consumption is not going to work. Petroleum products feed the world, and our best bet is to use nuclear power to create synthetic fuels. Yes they are energy inefficient, but that’s why the nuclear power is so important. We need to make electricity about 100x cheaper than it is now.
 
 **Comment B** (`human_ref_B`, 85 words, posted 27 minutes after comment A)
 
@@ -36,21 +36,21 @@ Each pair is one post and two top-level comments on it. Read them and guess whic
 
 ## 2. How many pairs do we have, and how many do the filters remove?
 
-Each column applies one more step to the one before it. Cleaning drops pairs where a comment is a moderator bot note.
+Each column applies one more step to the one before it. Cleaning drops pairs where a comment is a moderator bot note or was deleted.
 
-| Split | Raw pairs | After cleaning | + score ratio >= 2 | + at most 5 per post | Posts | A wins |
-|-------|-----------|----------------|--------------------|----------------------|-------|--------|
-| Train | 34583     | 34368          | 20708              | 9924                 | 2713  | 49.6%  |
-| Dev   | 5227      | 5205           | 3162               | 1615                 | 454   | 51.5%  |
-| Test  | 1836      | 1829           | 1115               | 564                  | 158   | 50.4%  |
+| Split | Raw pairs | After cleaning | + score ratio >= 2 | + at most 10 (train) / 5 per post | Posts | A wins |
+|-------|-----------|----------------|--------------------|-----------------------------------|-------|--------|
+| Train | 34583     | 34368          | 20708              | 14657                             | 2713  | 49.9%  |
+| Dev   | 5227      | 5205           | 3162               | 1615                              | 454   | 51.5%  |
+| Test  | 1836      | 1829           | 1115               | 564                               | 158   | 50.4%  |
 
 ## 3. How long are the posts and comments? (train, in words)
 
-Each text counted once: 13477 comments, 2713 posts.
+Each text counted once: 15996 comments, 2713 posts.
 
 | Text                | Mean | Median | 90th percentile | Max  |
 |---------------------|------|--------|-----------------|------|
-| Comment             | 160  | 110    | 341             | 1872 |
+| Comment             | 157  | 109    | 334             | 1872 |
 | Post (title + body) | 299  | 234    | 533             | 6702 |
 
 ## 4. Does our input fit in the 512 tokens RoBERTa can read? (train)
@@ -59,8 +59,8 @@ A random sample of 2000 train pairs.
 
 | Input                        | Median tokens | Over 512 tokens |
 |------------------------------|---------------|-----------------|
-| Comment A + comment B        | 336           | 25.7%           |
-| Post + comment A + comment B | 670           | 70.9%           |
+| Comment A + comment B        | 322           | 24.9%           |
+| Post + comment A + comment B | 656           | 69.5%           |
 
 ## 5. How often can we guess the winner without reading?
 
@@ -68,8 +68,8 @@ Every model has to beat these. The length baseline picks B when both comments ha
 
 | Split | Always guess B (train majority) | Always pick the longer comment |
 |-------|---------------------------------|--------------------------------|
-| Train | 50.4%                           | 71.4%                          |
-| Dev   | 48.5%                           | 71.1%                          |
+| Train | 50.1%                           | 71.2%                          |
+| Dev   | 48.5%                           | 71.0%                          |
 | Test  | 49.6%                           | 69.7%                          |
 
 ## 6. Does picking the longer comment work better when it is a lot longer? (train)
@@ -78,12 +78,12 @@ Pairs where both comments have the same number of words are left out.
 
 | Longer comment is | Pairs | Longer comment wins |
 |-------------------|-------|---------------------|
-| 1-1.25x           | 1163  | 53.4%               |
-| 1.25-1.5x         | 976   | 58.3%               |
-| 1.5-2x            | 1466  | 65.1%               |
-| 2-3x              | 1910  | 70.0%               |
-| 3-5x              | 1782  | 77.5%               |
-| 5x+               | 2599  | 85.3%               |
+| 1-1.25x           | 1730  | 53.9%               |
+| 1.25-1.5x         | 1436  | 57.7%               |
+| 1.5-2x            | 2145  | 65.2%               |
+| 2-3x              | 2803  | 69.7%               |
+| 3-5x              | 2612  | 76.4%               |
+| 5x+               | 3887  | 85.2%               |
 
 ## 7. How big are the unseen test sets?
 
@@ -97,18 +97,18 @@ Test splits of the other subreddits, after the same cleaning and filters. We nev
 | askcarguys        | 49    | 44.9%  | 61.2%                          |
 | askculinary       | 696   | 50.6%  | 64.1%                          |
 | askdocs           | 99    | 48.5%  | 61.6%                          |
-| askengineers      | 651   | 51.2%  | 61.9%                          |
+| askengineers      | 651   | 52.1%  | 61.0%                          |
 | askhistorians     | 71    | 43.7%  | 87.3%                          |
 | askhr             | 137   | 51.1%  | 63.5%                          |
 | askphilosophy     | 245   | 51.0%  | 63.7%                          |
-| askphysics        | 179   | 52.5%  | 67.0%                          |
+| askphysics        | 179   | 52.5%  | 66.5%                          |
 | askscience        | 320   | 49.7%  | 64.7%                          |
 | asksciencefiction | 683   | 49.5%  | 75.8%                          |
 | asksocialscience  | 71    | 60.6%  | 66.2%                          |
 | askvet            | 72    | 40.3%  | 66.7%                          |
 | explainlikeimfive | 526   | 52.1%  | 68.3%                          |
-| legaladvice       | 403   | 48.1%  | 60.3%                          |
-| **Total**         | 4951  | 49.9%  | 66.0%                          |
+| legaladvice       | 403   | 48.4%  | 60.5%                          |
+| **Total**         | 4951  | 50.1%  | 65.9%                          |
 
 ## 8. How many pairs are left when length cannot help?
 
@@ -116,10 +116,10 @@ Picking the longer comment is right about 70% of the time, so a model can score 
 
 | Set               | Pairs | Length-balanced pairs | Kept  | Always pick the longer comment |
 |-------------------|-------|-----------------------|-------|--------------------------------|
-| Train             | 9924  | 5662                  | 57.1% | 49.9%                          |
-| Dev               | 1615  | 933                   | 57.8% | 49.9%                          |
+| Train             | 14657 | 8428                  | 57.5% | 50.0%                          |
+| Dev               | 1615  | 935                   | 57.9% | 49.9%                          |
 | Test              | 564   | 343                   | 60.8% | 50.1%                          |
-| Winning Arguments | 4120  | 3098                  | 75.2% | 50.1%                          |
+| Winning Arguments | 4120  | 3099                  | 75.2% | 50.1%                          |
 
 ## 9. The persuasion test set: does the model pick the reply that changed a view?
 

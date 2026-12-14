@@ -14,6 +14,7 @@ from collections import Counter
 import html
 import json
 from pathlib import Path
+import re
 import urllib.request
 import zipfile
 
@@ -36,6 +37,9 @@ UNSEEN_SUBREDDITS = [subreddit for subreddit in SUBREDDITS if subreddit not in T
 
 MIN_SCORE_RATIO = 2.0   # winner needs 2x the loser's upvotes, otherwise the label is too noisy
 MAX_PAIRS_PER_POST = 5  # so a few huge threads don't dominate the data
+# Train keeps more of each post's pairs: more examples to learn from. Dev and test keep
+# MAX_PAIRS_PER_POST, so results stay comparable with earlier runs. None keeps every pair.
+TRAIN_MAX_PAIRS_PER_POST = 10
 DEV_SHARE = 0.1  # share of the train posts moved to dev: SHP's dev split has only 177 r/ChangeMyView posts
 # How many times longer the longer comment is, in buckets. balance_length evens out each bucket.
 LENGTH_RATIO_BINS = [1, 1.25, 1.5, 2, 3, 5, float("inf")]
@@ -52,6 +56,14 @@ MOD_FOOTERS = ["Hello, users of CMV! This is a footnote from your moderators",
                "This is a footnote from the CMV moderators"]  # how the two footers start
 # How bot notes start: the moderators' note, and DeltaBot's "/u/name (OP) has awarded 2 deltas"
 BOT_COMMENTS = ["your thread has not been removed", "(op) has awarded"]
+REMOVED_COMMENTS = {"[deleted]", "[removed]", ""}  # comments whose text is gone
+# Edits that react to how a comment was received ("Edit: thanks for the gold!", "Edit: wow, this
+# blew up") are written after it won, so they give the label away. An edit runs from its marker
+# ("Edit:", "EDIT 2:", "Update:", "ETA:") to the next marker or the end of the comment, and is
+# cut only if it mentions one of these. Edits that add to the argument are kept.
+EDIT_MARKER = re.compile(r"\b(?:edit|update|eta)\s*\d*\s*:", re.IGNORECASE)
+REACTION_WORDS = ["gold", "silver", "platinum", "award", "upvote", "downvote", "karma", "blew up",
+                  "kind stranger", "front page", "delta", "∆"]
 
 PAD, UNK = "<PAD>", "<UNK>"  # padding for the BiLSTM, and the stand-in for words not in the vocabulary
 TEXT_COLUMNS = ["history", "human_ref_A", "human_ref_B"]
@@ -80,17 +92,41 @@ def cut_footer(post):
     post = post.replace("&gt;", ">")  # ">" is sometimes stored as the HTML code "&gt;"
     return post.rstrip(" \n_>*")  # the line breaks, line and quote marks in front of the footer
 
+def cut_reaction_edits(comment):
+    """The comment without its edits that react to how it was received (see REACTION_WORDS)."""
+    starts = [marker.start() for marker in EDIT_MARKER.finditer(comment)]
+    if not starts:
+        return comment
+    pieces = [comment[:starts[0]]]  # the comment before its first edit
+    for start, end in zip(starts, starts[1:] + [len(comment)]):
+        edit = comment[start:end].lower()
+        if not any(word in edit for word in REACTION_WORDS):
+            pieces.append(comment[start:end])
+    return "".join(pieces)
+
+def clean_text(text):
+    """The text with HTML codes decoded ("&amp;" -> "&", "&#x200B;" -> a zero-width space),
+    invisible spaces made plain, and runs of spaces made one. Line breaks are kept."""
+    text = html.unescape(text).replace("\u200b", " ").replace("\xa0", " ")
+    return re.sub(r"[ \t]+", " ", text).strip()
+
 def is_bot_comment(comment):
     start = comment[:80].lower().replace("*", "")
     return any(note in start for note in BOT_COMMENTS)
 
 def clean_pairs(pairs):
-    """Cuts the moderator footer off the posts and drops pairs where a comment is a moderator
-    bot note."""
-    footerless = {post: cut_footer(post) for post in pairs["history"].unique()}  # a post is in many pairs
-    pairs = pairs.assign(history=pairs["history"].map(footerless))
+    """Cleans the texts (see clean_text), cuts the moderator footer off the posts and the
+    reaction edits off the comments, and drops pairs where a comment is a moderator bot note or
+    was deleted."""
+    footerless = {post: clean_text(cut_footer(post)) for post in pairs["history"].unique()}  # a post is in many pairs
+    comments = pd.concat([pairs["human_ref_A"], pairs["human_ref_B"]]).unique()  # so is a comment
+    cleaned = {comment: clean_text(cut_reaction_edits(comment)) for comment in comments}
+    pairs = pairs.assign(history=pairs["history"].map(footerless),
+                         human_ref_A=pairs["human_ref_A"].map(cleaned),
+                         human_ref_B=pairs["human_ref_B"].map(cleaned))
     is_bot = pairs["human_ref_A"].map(is_bot_comment) | pairs["human_ref_B"].map(is_bot_comment)
-    return pairs[~is_bot]
+    is_removed = pairs["human_ref_A"].isin(REMOVED_COMMENTS) | pairs["human_ref_B"].isin(REMOVED_COMMENTS)
+    return pairs[~(is_bot | is_removed)]
 
 def filter_pairs(pairs, max_per_post=MAX_PAIRS_PER_POST):
     """Cleans the pairs, then applies filter 1 (score ratio >= MIN_SCORE_RATIO) and filter 2
@@ -103,16 +139,18 @@ def filter_pairs(pairs, max_per_post=MAX_PAIRS_PER_POST):
                     .sort_index())
     return kept.reset_index(drop=True)
 
-def prepare(pairs, filtered, columns_only):
+def prepare(pairs, filtered, columns_only, max_per_post=MAX_PAIRS_PER_POST):
     """The pairs, filtered or not, with all columns or only the ones the models use."""
     if filtered:
-        pairs = filter_pairs(pairs)
+        pairs = filter_pairs(pairs, max_per_post)
     return pairs[MODEL_COLUMNS] if columns_only else pairs
 
 def load_training_data(subreddits=TRAIN_SUBREDDITS, filtered=True, columns_only=False):
-    """Train and dev pairs of several subreddits, stacked into (train, dev)."""
+    """Train and dev pairs of several subreddits, stacked into (train, dev). Train keeps up to
+    TRAIN_MAX_PAIRS_PER_POST pairs per post, dev MAX_PAIRS_PER_POST."""
     splits = [load_subreddit(subreddit) for subreddit in subreddits]
-    train = pd.concat([prepare(split["train"], filtered, columns_only) for split in splits],
+    train = pd.concat([prepare(split["train"], filtered, columns_only, TRAIN_MAX_PAIRS_PER_POST)
+                       for split in splits],
                       ignore_index=True)
     dev = pd.concat([prepare(split["validation"], filtered, columns_only) for split in splits],
                     ignore_index=True)
