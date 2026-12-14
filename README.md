@@ -24,13 +24,6 @@ Team: Alison Ye, Kae Strange, Patrick Zhang, Hang Hang
 
 Details: `data/dataset_stats.md`.
 
-Upvotes are not persuasion, so we also test on
-[Winning Arguments](https://convokit.cornell.edu/documentation/winning.html) (Tan et al., 2016):
-pairs of replies to the same r/ChangeMyView post where one earned a delta (it changed the poster's
-view). And since the longer comment wins about 70% of the time, `balance_length` keeps only pairs
-where it wins half the time, to test on what the comments say. See
-`data/dataset_stats.md`.
-
 ## Setup
 
 ```bash
@@ -38,14 +31,17 @@ python -m venv .venv && source .venv/bin/activate   # Python 3.12
 pip install -r requirements.txt
 ```
 
+The first run downloads the data, GloVe and roberta-base (about 2 GB).
+
 ## Run (from the repo root)
 
 ```bash
 python models/tfidf_lr/train.py --test          # TF-IDF + logistic regression
-python models/bilstm/train.py --test            # BiLSTM
-python models/roberta/train.py --train --test   # RoBERTa (needs a GPU)
+python models/bilstm/train.py --test            # BiLSTM (GPU recommended; ~1 h on CPU)
+python models/roberta/train.py --train --test   # RoBERTa (needs a GPU; ~25 min on a GPU)
 python results/report.py                        # latest results of every model
 python results/figure_code/report_figures.py    # report figures
+python results/figure_code/extra_figures.py     # extra charts (heatmap, length ratio, cost)
 python data/report.py                           # data statistics
 ```
 
@@ -57,6 +53,8 @@ python data/report.py                           # data statistics
 | `--train`, `--resume-training` | RoBERTa only: train (or resume) and save to `models/roberta/checkpoint/`; without `--train` it loads that model |
 
 Each run saves its output to `results/logs/<model>.txt` and its charts to `results/figures/`.
+To reproduce the report's context-sensitivity and word-masking results, add `--analysis` to each
+command. TF-IDF reproduces exactly; the BiLSTM and RoBERTa can differ slightly between GPU runs.
 
 ## Evaluation
 
