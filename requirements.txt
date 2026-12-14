@@ -1,8 +1,20 @@
-datasets
-numpy
-pandas
-scikit-learn
-matplotlib
-transformers
-nltk
-torch
+# Python 3.12 (3.13 also works). Install with: pip install -r requirements.txt
+# Lower bounds are the oldest versions with the features the code uses.
+
+# Data
+datasets>=2.14          # downloads SHP from Hugging Face
+huggingface_hub>=0.20   # downloads GloVe for the BiLSTM
+pandas>=2.0
+nltk>=3.8.2             # punkt_tab, the tokenizer data load_data.py downloads
+
+# Models and metrics
+numpy>=2.0              # np.trapezoid in results/metrics/accuracy.py
+scipy>=1.10             # sparse matrices for TF-IDF
+scikit-learn>=1.2       # the check against our logistic regression, and length-only LR
+torch>=2.3              # BiLSTM and RoBERTa (torch.amp.GradScaler("cuda"))
+transformers>=4.30      # roberta-base
+tokenizers>=0.13        # counts RoBERTa tokens in data/report.py
+
+# Figures
+matplotlib>=3.7
+pillow>=9.0             # report_figures.py crops the saved ROC charts

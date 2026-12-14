@@ -14,49 +14,69 @@ Team: Alison Ye, Kae Strange, Patrick Zhang, Hang Hang
 
 ## Data
 
-- **[SHP](https://huggingface.co/datasets/stanfordnlp/SHP)**, downloaded automatically. We train on
-  r/ChangeMyView; the other 17 subreddits are unseen test sets. Pairs need a 2x upvote gap, at most
-  5 per post; 10% of train posts form the dev set.
-- **[Winning Arguments](https://convokit.cornell.edu/documentation/winning.html)** (Tan et al., 2016):
-  reply pairs where one changed the poster's view, to test persuasion rather than popularity.
-- **Length-balanced subsets**: the longer reply wins ~70% of the time, so these keep pairs where it
-  wins exactly half.
+Everything is downloaded automatically the first time a script needs it; nothing has to be
+placed by hand.
 
-Details: `data/dataset_stats.md`.
+- **[SHP](https://huggingface.co/datasets/stanfordnlp/SHP)** (Ethayarajh et al., 2022). We train
+  on r/ChangeMyView; the other 17 subreddits are unseen test sets. Pairs need a 2x upvote gap, at
+  most 5 per post; 10% of train posts form the dev set.
+- **[Winning Arguments](https://convokit.cornell.edu/documentation/winning.html)** (Tan et al.,
+  2016): pairs of replies to the same r/ChangeMyView post where one earned a delta (it changed the
+  poster's view), to test persuasion rather than popularity. Downloaded to `data/cache/` (74 MB).
+- **Length-balanced subsets**: the longer reply wins about 70% of the time, so `balance_length`
+  keeps pairs where it wins exactly half, to test what the comments say rather than how long
+  they are.
 
-Upvotes are not persuasion, so we also test on
-[Winning Arguments](https://convokit.cornell.edu/documentation/winning.html) (Tan et al., 2016):
-pairs of replies to the same r/ChangeMyView post where one earned a delta (it changed the poster's
-view). And since the longer comment wins about 70% of the time, `balance_length` keeps only pairs
-where it wins half the time, to test on what the comments say. See
-`data/dataset_stats.md`.
+Details and statistics: `data/dataset_stats.md`.
+
 
 ## Setup
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # Python 3.12
+python -m venv .venv && source .venv/bin/activate   # Python 3.12; on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Run (from the repo root)
+The first run also downloads NLTK's tokenizer data. If loading the data prints "You are sending
+unauthenticated requests to the HF Hub", run `hf auth login` once (optional; it only speeds up
+downloads).
+
+
+## Check that the code runs (a few minutes, CPU is fine)
 
 ```bash
-python models/tfidf_lr/train.py --test          # TF-IDF + logistic regression
-python models/bilstm/train.py --test            # BiLSTM
-python models/roberta/train.py --train --test   # RoBERTa (needs a GPU)
-python results/report.py                        # latest results of every model
-python results/figure_code/report_figures.py    # report figures
-python data/report.py                           # data statistics
+python models/tfidf_lr/train.py --quick    # each model on 500 pairs; --quick saves nothing
+python models/bilstm/train.py --quick
+python models/roberta/train.py --train --test --quick   # downloads roberta-base (~500 MB) once
 ```
+
+
+## Reproduce the results (from the repo root)
+
+| Step | Command | Time | Writes |
+| --- | --- | --- | --- |
+| 1 | `python models/tfidf_lr/train.py --test` | ~3 min, CPU | `results/logs/tfidf_lr.txt`, `results/figures/tfidf_lr_*.png` |
+| 2 | `python models/bilstm/train.py --test` | ~6 min, GPU (downloads GloVe, 862 MB) | `results/logs/bilstm.txt`, `results/figures/bilstm_*.png` |
+| 3 | `python models/roberta/train.py --train --test` | ~21 min, GPU (downloads roberta-base) | `results/logs/roberta.txt`, `results/figures/roberta_*.png`, `models/roberta/checkpoint/` |
+| 4 | `python data/report.py` | a few minutes (loads all 18 subreddits) | `data/dataset_stats.md` |
+| 5 | `python results/report.py` | seconds | prints one table with every model's main results |
+| 6 | `python results/figure_code/report_figures.py` | seconds | the report's figures, `results/figures/report_*.png` |
+| 7 | `python results/figure_code/extra_figures.py` | seconds | extra charts (subreddit heatmap, cost vs accuracy) |
+
+Steps 5 to 7 only read the saved logs, so they work without retraining. The times are on a Colab
+CUDA GPU; the BiLSTM also runs on a CPU, more slowly. RoBERTa needs a GPU in practice.
 
 | Flag | What it does |
 | --- | --- |
-| `--test` | also evaluate on every test set |
-| `--analysis` | also measure context sensitivity and interpretability |
+| `--test` | also evaluate on every test set (only once the settings are final) |
+| `--analysis` | also measure context sensitivity and interpretability (occlusion) |
 | `--quick` | small subset to check the code runs; saves nothing |
-| `--train`, `--resume-training` | RoBERTa only: train (or resume) and save to `models/roberta/checkpoint/`; without `--train` it loads that model |
+| `--train`, `--resume-training` | RoBERTa only: train (or resume an interrupted run) and save to `models/roberta/checkpoint/`; without `--train`, `--test` loads that model |
 
-Each run saves its output to `results/logs/<model>.txt` and its charts to `results/figures/`.
+Every run is seeded (seed 0). On a GPU, the BiLSTM's results can still differ slightly between
+runs: `results/logs/bilstm_rerun.txt` and `roberta_rerun.txt` are repeat runs with the same
+settings.
+
 
 ## Evaluation
 
@@ -67,12 +87,13 @@ Each run saves its output to `results/logs/<model>.txt` and its charts to `resul
 | Winning Arguments | persuasion, not upvotes |
 
 Each set reports accuracy on all, similar-length and length-balanced pairs, against the length
-baseline (always pick the longer reply).
+baseline (always pick the longer reply), with 95% confidence margins.
+
 
 ## Layout
 
 ```
-data/      loading, filtering and statistics
-models/    one train.py per model
-results/   metrics, figures and logs (see results/README.md)
+data/       loading, cleaning, filtering and statistics (load_data.py is shared by all models)
+models/     one train.py per model: tfidf_lr/, bilstm/, roberta/
+results/    shared metrics, report, figures and logs (see results/README.md)
 ```
